@@ -1,22 +1,26 @@
 import express from 'express';
 import cors from 'cors';
-import { searchRouter } from './routes/search.js';
-import { downloadRouter } from './routes/download.js';
-import { statusRouter } from './routes/status.js';
-import { vpnRouter } from './routes/vpn.js';
-import { requestsRouter } from './routes/requests.js';
-import { discoverRouter } from './routes/discover.js';
+import { authRouter }            from './routes/auth.js';
+import { searchRouter }          from './routes/search.js';
+import { downloadRouter }        from './routes/download.js';
+import { statusRouter }          from './routes/status.js';
+import { vpnRouter }             from './routes/vpn.js';
+import { requestsRouter }        from './routes/requests.js';
+import { discoverRouter }        from './routes/discover.js';
 import { historyRouter }         from './routes/history.js';
 import { recommendationsRouter } from './routes/recommendations.js';
 import { collectionRouter }      from './routes/collection.js';
 import { webhookRouter }         from './routes/webhook.js';
 import { torrentRouter }         from './routes/torrent.js';
-import { initDb } from './db.js';
+import { systemRouter }          from './routes/system.js';
+import { libraryRouter }         from './routes/library.js';
+import { requireAuth }           from './middleware/auth.js';
+import { initDb }                from './db.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
 
-app.use(cors());
+app.use(cors({ origin: true, credentials: true }));
 app.use(express.json());
 
 // Request logger
@@ -33,21 +37,27 @@ app.use((req, res, next) => {
 // Initialize SQLite
 initDb();
 
-// Routes
-app.use('/api/search', searchRouter);
-app.use('/api/download', downloadRouter);
-app.use('/api/status', statusRouter);
-app.use('/api/vpn', vpnRouter);
-app.use('/api/requests', requestsRouter);
-app.use('/api/discover', discoverRouter);
-app.use('/api/history',         historyRouter);
-app.use('/api/recommendations', recommendationsRouter);
-app.use('/api/collection',      collectionRouter);
-app.use('/api/webhook',         webhookRouter);
-app.use('/api/torrent',         torrentRouter);
-
+// Public routes
 app.get('/api/health', (req, res) => res.json({ ok: true }));
+app.use('/api/auth', authRouter);
+
+// Arr webhooks (POST gated by optional WEBHOOK_SECRET; GET/DELETE require auth)
+app.use('/api/webhook', webhookRouter);
+
+// Authenticated routes
+app.use('/api/search',          requireAuth, searchRouter);
+app.use('/api/download',        requireAuth, downloadRouter);
+app.use('/api/status',          requireAuth, statusRouter);
+app.use('/api/vpn',             requireAuth, vpnRouter);
+app.use('/api/requests',        requireAuth, requestsRouter);
+app.use('/api/discover',        requireAuth, discoverRouter);
+app.use('/api/history',         requireAuth, historyRouter);
+app.use('/api/recommendations', requireAuth, recommendationsRouter);
+app.use('/api/collection',      requireAuth, collectionRouter);
+app.use('/api/torrent',         requireAuth, torrentRouter);
+app.use('/api/system',          requireAuth, systemRouter);
+app.use('/api/library',         requireAuth, libraryRouter);
 
 app.listen(PORT, () => {
-  console.log(`MediaBox backend running on port ${PORT}`);
+  console.log(`Gemini Cinema backend running on port ${PORT}`);
 });

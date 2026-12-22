@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import fetch from 'node-fetch';
+import { requireAdmin } from '../middleware/auth.js';
 
 export const vpnRouter = Router();
 
@@ -8,7 +9,7 @@ const CACHE_TTL_MS = 10_000;
 
 let cache = { connected: false, server: null, checkedAt: 0 };
 
-vpnRouter.post('/connect', async (req, res) => {
+vpnRouter.post('/connect', requireAdmin, async (req, res) => {
   try {
     await fetch(`${GLUETUN_URL}/v1/vpn/status`, {
       method: 'PUT',
@@ -24,7 +25,7 @@ vpnRouter.post('/connect', async (req, res) => {
   }
 });
 
-vpnRouter.post('/disconnect', async (req, res) => {
+vpnRouter.post('/disconnect', requireAdmin, async (req, res) => {
   try {
     await fetch(`${GLUETUN_URL}/v1/vpn/status`, {
       method: 'PUT',

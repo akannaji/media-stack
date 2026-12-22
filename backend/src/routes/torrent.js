@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import fetch from 'node-fetch';
+import { requireAdmin } from '../middleware/auth.js';
 
 export const torrentRouter = Router();
 
@@ -46,7 +47,7 @@ async function ensureSession() {
 }
 
 // POST /api/torrent/add
-torrentRouter.post('/add', async (req, res) => {
+torrentRouter.post('/add', requireAdmin, async (req, res) => {
   const { magnet } = req.body;
   if (!magnet || !magnet.startsWith('magnet:')) {
     return res.status(400).json({ error: 'INVALID_MAGNET', message: 'Must be a valid magnet link.' });

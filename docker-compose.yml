@@ -178,6 +178,13 @@ services:
       - GLUETUN_URL=http://gluetun:8000
       - SABNZBD_URL=http://sabnzbd:8080
       - SABNZBD_API_KEY=${SABNZBD_API_KEY}
+      - AUTH_ENABLED=${AUTH_ENABLED:-true}
+      - COOKIE_SECURE=${COOKIE_SECURE:-false}
+      - SESSION_SECRET=${SESSION_SECRET:-}
+      - PLEX_CLIENT_IDENTIFIER=${PLEX_CLIENT_IDENTIFIER:-}
+      - PLEX_ADMIN_USERS=${PLEX_ADMIN_USERS:-}
+      - PLEX_ALLOWED_USERS=${PLEX_ALLOWED_USERS:-}
+      - WEBHOOK_SECRET=${WEBHOOK_SECRET:-}
     ports:
       - "3001:3001"
     volumes:
