@@ -1,0 +1,1553 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Gemini Cinema — MediaBox v2 Mockup</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #121010;
+      --surface: #1B1817;
+      --surface-2: #24201E;
+      --surface-3: #2E2926;
+      --line: rgba(242, 237, 228, 0.085);
+      --line-strong: rgba(242, 237, 228, 0.16);
+      --text: #F2EDE4;
+      --muted: #A39A8F;
+      --muted-2: #7A7269;
+      --gold: #E5A93C;
+      --gold-hover: #EDB857;
+      --gold-ink: #17120A;
+      --plex: #3FA876;
+      --plex-bg: rgba(63, 168, 118, 0.18);
+      --info: #6CA6E8;
+      --info-bg: rgba(108, 166, 232, 0.16);
+      --warn-bg: rgba(229, 169, 60, 0.16);
+      --danger: #D95C4C;
+      --danger-bg: rgba(217, 92, 76, 0.16);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 18px;
+      --nav-h: 64px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    button, input, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 2px;
+    }
+
+    .shell {
+      min-height: 100vh;
+      padding-bottom: calc(var(--nav-h) + 28px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* ── Top Bar ─────────────────────────────────────────────────────────── */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(18, 16, 16, 0.86);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .topbar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-shrink: 0;
+      text-decoration: none;
+      color: var(--text);
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--gold);
+      color: var(--gold-ink);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: -0.04em;
+    }
+
+    .brand-name {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      white-space: nowrap;
+    }
+
+    .desktop-nav {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      margin-left: 16px;
+    }
+
+    .desktop-nav button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: color 140ms ease, background 140ms ease;
+    }
+
+    .desktop-nav button:hover {
+      color: var(--text);
+      background: rgba(242, 237, 228, 0.06);
+    }
+
+    .desktop-nav button.active {
+      color: var(--text);
+      background: var(--surface-2);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      justify-self: end;
+    }
+
+    .topbar-spacer { flex: 1; }
+
+    .search-desktop {
+      display: none;
+      position: relative;
+      width: 300px;
+    }
+
+    .search-wrap {
+      position: relative;
+      width: 100%;
+    }
+
+    .search-hero-wrap {
+      margin: 0 0 22px;
+      position: relative;
+      z-index: 30;
+    }
+
+    .search-hero-wrap svg {
+      position: absolute;
+      left: 18px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 20px;
+      height: 20px;
+      color: var(--gold);
+      pointer-events: none;
+    }
+
+    .search-hero-input {
+      width: 100%;
+      height: 54px;
+      padding: 0 18px 0 50px;
+      border-radius: 16px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 500;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+      transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+    }
+
+    .search-hero-input::placeholder { color: var(--muted); }
+    .search-hero-input:focus {
+      border-color: var(--gold);
+      background: var(--surface-2);
+      box-shadow: 0 0 0 3px rgba(229, 169, 60, 0.18), 0 12px 32px rgba(0, 0, 0, 0.35);
+      outline: none;
+    }
+
+    .search-dropdown {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      right: 0;
+      background: var(--surface-2);
+      border: 1px solid var(--line-strong);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+      display: none;
+      z-index: 60;
+    }
+
+    .search-dropdown.open { display: block; }
+
+    .search-ac-row {
+      width: 100%;
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      background: transparent;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .search-ac-row:last-child { border-bottom: 0; }
+    .search-ac-row:hover { background: rgba(242, 237, 228, 0.05); }
+
+    .search-ac-thumb {
+      width: 34px;
+      height: 51px;
+      border-radius: 5px;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: var(--surface-3);
+    }
+
+    .search-ac-empty {
+      padding: 14px 16px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .search-wrap svg {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 16px;
+      height: 16px;
+      color: var(--muted-2);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 40px;
+      padding: 0 14px 0 38px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .search-input::placeholder { color: var(--muted-2); }
+    .search-input:focus {
+      border-color: var(--line-strong);
+      background: var(--surface-2);
+      outline: none;
+    }
+
+    .vpn-dot-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .vpn-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--plex);
+      box-shadow: 0 0 0 3px rgba(63, 168, 118, 0.22);
+    }
+
+    .vpn-dot.off {
+      background: var(--danger);
+      box-shadow: 0 0 0 3px rgba(217, 92, 76, 0.24);
+    }
+
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      background: var(--surface-3);
+      border: 1px solid var(--line-strong);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .mobile-search-bar {
+      padding: 0 16px 12px;
+    }
+
+    /* ── Main Container ──────────────────────────────────────────────────── */
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* ── Hero Feature ────────────────────────────────────────────────────── */
+    .hero {
+      position: relative;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      min-height: 248px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      display: flex;
+      align-items: flex-end;
+      margin-bottom: 24px;
+    }
+
+    .hero-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 22%;
+      filter: saturate(0.95);
+    }
+
+    .hero-scrim {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(180deg, rgba(18,16,16,0.18) 0%, rgba(18,16,16,0.68) 58%, rgba(18,16,16,0.96) 100%),
+        linear-gradient(90deg, rgba(18,16,16,0.88) 0%, rgba(18,16,16,0.34) 55%, rgba(18,16,16,0.08) 100%);
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 2;
+      padding: 20px;
+      max-width: 560px;
+    }
+
+    .hero-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      color: #D9D1C5;
+      font-weight: 500;
+      margin-bottom: 6px;
+    }
+
+    .hero-title {
+      margin: 0 0 8px;
+      font-size: 28px;
+      line-height: 1.08;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    .hero-desc {
+      margin: 0 0 16px;
+      font-size: 14px;
+      line-height: 1.48;
+      color: #C9C1B5;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* ── Buttons & Pills ─────────────────────────────────────────────────── */
+    .btn {
+      height: 40px;
+      padding: 0 18px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      white-space: nowrap;
+      transition: background 140ms ease, border-color 140ms ease, transform 100ms ease;
+    }
+
+    .btn:active { transform: scale(0.98); }
+
+    .btn-primary {
+      background: var(--gold);
+      color: var(--gold-ink);
+    }
+    .btn-primary:hover { background: var(--gold-hover); }
+
+    .btn-plex {
+      background: var(--plex);
+      color: #0B1912;
+    }
+
+    .btn-secondary {
+      background: rgba(242, 237, 228, 0.1);
+      color: var(--text);
+      border-color: var(--line-strong);
+    }
+    .btn-secondary:hover { background: rgba(242, 237, 228, 0.16); }
+
+    .btn-danger-ghost {
+      background: var(--danger-bg);
+      color: #F49B8F;
+      border-color: rgba(217, 92, 76, 0.35);
+    }
+
+    .btn-sm {
+      height: 34px;
+      padding: 0 14px;
+      font-size: 13px;
+    }
+
+    /* ── Section Header + Filter Pills ───────────────────────────────────── */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .filter-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill-btn {
+      height: 32px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .pill-btn.active {
+      background: var(--text);
+      color: var(--bg);
+      border-color: var(--text);
+    }
+
+    /* ── 2:3 Poster Grid (Concept A) ─────────────────────────────────────── */
+    .poster-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px 12px;
+    }
+
+    .poster-card {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .poster-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 2 / 3;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid var(--line);
+    }
+
+    .poster-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .poster-badge {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+
+    .badge-plex { background: rgba(18, 42, 30, 0.88); color: #7EE0B0; border-color: rgba(63,168,118,0.4); }
+    .badge-downloading { background: rgba(18, 32, 48, 0.88); color: #9CC7F7; border-color: rgba(108,166,232,0.4); }
+    .badge-requested { background: rgba(44, 33, 14, 0.88); color: #F5CB76; border-color: rgba(229,169,60,0.42); }
+    .badge-add {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      background: rgba(18, 16, 16, 0.72);
+      color: var(--text);
+    }
+
+    .poster-title {
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.25;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .poster-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: -4px;
+    }
+
+    /* ── Compact Horizontal Rows (Concept C for Queue & History) ─────────── */
+    .row-group {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      margin-bottom: 24px;
+    }
+
+    .media-row {
+      width: 100%;
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      background: transparent;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .media-row:last-child { border-bottom: 0; }
+    .media-row:hover { background: rgba(242, 237, 228, 0.035); }
+
+    .row-thumb {
+      width: 40px;
+      height: 60px;
+      border-radius: 6px;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: var(--surface-2);
+    }
+
+    .row-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .row-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .row-meta {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .progress-track {
+      height: 4px;
+      border-radius: 999px;
+      background: var(--surface-3);
+      overflow: hidden;
+      margin-top: 7px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--info);
+    }
+
+    .row-side {
+      text-align: right;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+
+    .status-chip {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .chip-plex { background: var(--plex-bg); color: #7EE0B0; }
+    .chip-downloading { background: var(--info-bg); color: #9CC7F7; }
+    .chip-requested { background: var(--warn-bg); color: #F5CB76; }
+
+    .row-speed {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* ── Notes View ──────────────────────────────────────────────────────── */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .note-textarea {
+      width: 100%;
+      min-height: 92px;
+      resize: vertical;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--line);
+      background: var(--bg);
+      padding: 12px;
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+
+    .note-item {
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .note-item:last-child { border-bottom: 0; padding-bottom: 0; }
+    .note-item:first-child { padding-top: 0; }
+    .note-text { font-size: 14px; line-height: 1.45; margin: 0 0 4px; }
+    .note-meta { font-size: 12px; color: var(--muted); }
+
+    /* ── More View ───────────────────────────────────────────────────────── */
+    .more-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    .panel-title {
+      margin: 0 0 4px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .panel-sub {
+      margin: 0 0 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .disk-bar {
+      height: 10px;
+      border-radius: 999px;
+      background: var(--surface-3);
+      overflow: hidden;
+      margin: 10px 0 8px;
+    }
+
+    .disk-fill {
+      height: 100%;
+      width: 56%;
+      background: var(--gold);
+      border-radius: 999px;
+    }
+
+    .disk-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .disk-labels strong { color: var(--text); font-weight: 600; }
+
+    .vpn-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .vpn-state {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .stack-links {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .stack-link {
+      padding: 11px 12px;
+      border-radius: var(--radius-md);
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      text-decoration: none;
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .stack-link span { color: var(--muted); font-size: 12px; font-weight: 500; }
+
+    .allow-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+      gap: 10px;
+    }
+    .allow-row:last-child { border-bottom: 0; }
+    .allow-name { font-size: 14px; font-weight: 600; }
+    .allow-role { font-size: 12px; color: var(--muted); }
+
+    .add-user-form {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .add-user-form input {
+      flex: 1;
+      height: 38px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      padding: 0 14px;
+      font-size: 14px;
+    }
+
+    /* ── Mobile Bottom Nav ───────────────────────────────────────────────── */
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 50;
+      height: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      background: rgba(18, 16, 16, 0.94);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-top: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .bottom-nav button {
+      border: 0;
+      background: transparent;
+      color: var(--muted-2);
+      font-size: 11px;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    .bottom-nav button svg { width: 20px; height: 20px; }
+    .bottom-nav button.active { color: var(--gold); }
+
+    /* ── Detail Sheet (mobile) / Centered Modal (desktop) ────────────────── */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(8, 7, 7, 0.72);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-sheet {
+      width: 100%;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: var(--surface-2);
+      border-radius: 22px 22px 0 0;
+      border: 1px solid var(--line-strong);
+      border-bottom: 0;
+      position: relative;
+      padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .sheet-handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(242, 237, 228, 0.25);
+      margin: 10px auto 0;
+      position: relative;
+      z-index: 3;
+    }
+
+    .sheet-hero {
+      position: relative;
+      height: 190px;
+      margin-top: -14px;
+      overflow: hidden;
+    }
+
+    .sheet-hero img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .sheet-hero::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(36,32,30,0.2) 0%, var(--surface-2) 100%);
+    }
+
+    .sheet-close {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 4;
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(18,16,16,0.68);
+      color: var(--text);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .sheet-body {
+      padding: 0 20px;
+      margin-top: -36px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .sheet-header {
+      display: flex;
+      gap: 14px;
+      align-items: flex-end;
+      margin-bottom: 14px;
+    }
+
+    .sheet-poster {
+      width: 82px;
+      aspect-ratio: 2 / 3;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid var(--line-strong);
+      flex-shrink: 0;
+      background: var(--surface);
+    }
+
+    .sheet-title {
+      margin: 0 0 4px;
+      font-size: 22px;
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+    }
+
+    .sheet-meta {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .sheet-desc {
+      font-size: 14px;
+      line-height: 1.55;
+      color: #D5CCC0;
+      margin: 0 0 16px;
+    }
+
+    .sheet-note {
+      font-size: 13px;
+      color: var(--muted);
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      margin-bottom: 16px;
+    }
+
+    .sheet-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .sheet-actions .btn { flex: 1; }
+
+    /* ── Responsive Desktop ──────────────────────────────────────────────── */
+    @media (min-width: 768px) {
+      .poster-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 16px; }
+      .hero { min-height: 320px; }
+      .hero-content { padding: 28px 32px; }
+      .hero-title { font-size: 38px; }
+      .more-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+      .modal-backdrop { align-items: center; padding: 24px; }
+      .modal-sheet {
+        max-width: 600px;
+        border-radius: 20px;
+        border-bottom: 1px solid var(--line-strong);
+        padding-bottom: 24px;
+      }
+      .sheet-handle { display: none; }
+      .sheet-hero { margin-top: 0; height: 220px; }
+    }
+
+    @media (min-width: 960px) {
+      .shell { padding-bottom: 48px; }
+      .topbar-inner {
+        padding: 14px 28px;
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+      }
+      .topbar-spacer { display: none; }
+      main { padding: 24px 28px; }
+      .desktop-nav { display: flex; margin-left: 0; justify-self: center; }
+      .search-desktop { display: none; }
+      .mobile-search-bar { display: none; }
+      .bottom-nav { display: none; }
+      .poster-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+      .search-hero-input { height: 60px; font-size: 17px; border-radius: 18px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="#discover" onclick="setView('discover'); return false;">
+          <div class="brand-mark">G</div>
+          <span class="brand-name">Gemini Cinema</span>
+        </a>
+
+        <nav class="desktop-nav" aria-label="Main">
+          <button data-nav="discover" class="active" onclick="setView('discover')">Discover</button>
+          <button data-nav="queue" onclick="setView('queue')">Queue</button>
+          <button data-nav="notes" onclick="setView('notes')">Notes</button>
+          <button data-nav="more" onclick="setView('more')">More</button>
+        </nav>
+
+        <div class="topbar-spacer"></div>
+
+        <div class="topbar-right">
+          <button class="vpn-dot-btn" title="VPN: Secured · Dallas, US" aria-label="VPN status" onclick="setView('more')">
+            <span class="vpn-dot" id="top-vpn-dot"></span>
+          </button>
+
+          <button class="avatar" title="Signed in as Aka (Plex)" onclick="setView('more')">AN</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- PROMINENT SEARCH (global on Discover) -->
+      <div class="search-hero-wrap" id="global-search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input class="search-hero-input" id="hero-search-input" type="search" autocomplete="off" placeholder="Search any movie or TV show..." oninput="onSearch(this.value)" onfocus="onSearch(this.value)" />
+        <div class="search-dropdown" id="search-dropdown" role="listbox"></div>
+      </div>
+
+      <!-- DISCOVER -->
+      <section class="view active" id="view-discover">
+        <article class="hero" id="hero-card">
+          <img class="hero-bg" src="https://image.tmdb.org/t/p/w1280/Ab0xvjvnZIbqKUItfX08jf1qH17.jpg" alt="" />
+          <div class="hero-scrim"></div>
+          <div class="hero-content">
+            <div class="hero-meta">
+              <span>Featured</span>
+              <span>Movie</span>
+              <span>2026</span>
+              <span>★ 7.4</span>
+            </div>
+            <h1 class="hero-title">Dune: Part Three</h1>
+            <p class="hero-desc">Paul Atreides faces the consequences of the holy war unleashed in his name as conspirators close in on the throne.</p>
+            <div class="hero-actions">
+              <button class="btn btn-primary" onclick="openDetail(2)">Request movie</button>
+              <button class="btn btn-secondary" onclick="openDetail(2)">Details</button>
+            </div>
+          </div>
+        </article>
+
+        <div class="section-head">
+          <h2 class="section-title">Trending this week</h2>
+          <div class="filter-pills">
+            <button class="pill-btn active" data-filter="all" onclick="setFilter('all')">All</button>
+            <button class="pill-btn" data-filter="movie" onclick="setFilter('movie')">Movies</button>
+            <button class="pill-btn" data-filter="tv" onclick="setFilter('tv')">TV</button>
+          </div>
+        </div>
+
+        <div class="poster-grid" id="poster-grid"></div>
+      </section>
+
+      <!-- QUEUE & HISTORY (Concept C compact rows) -->
+      <section class="view" id="view-queue">
+        <div class="section-head">
+          <h2 class="section-title">Downloading now</h2>
+        </div>
+        <div class="row-group" id="queue-active"></div>
+
+        <div class="section-head">
+          <h2 class="section-title">Recent requests</h2>
+        </div>
+        <div class="row-group" id="queue-recent"></div>
+      </section>
+
+      <!-- NOTES -->
+      <section class="view" id="view-notes">
+        <div class="section-head">
+          <h2 class="section-title">Notes</h2>
+        </div>
+        <div class="panel">
+          <textarea class="note-textarea" id="note-input" placeholder="Leave a note or suggest a change for the site..."></textarea>
+          <button class="btn btn-primary" onclick="addNote()">Send note</button>
+        </div>
+        <div class="panel" id="notes-list"></div>
+      </section>
+
+      <!-- MORE -->
+      <section class="view" id="view-more">
+        <div class="section-head">
+          <h2 class="section-title">More</h2>
+        </div>
+        <div class="more-grid">
+          <div class="panel">
+            <h3 class="panel-title">VPN</h3>
+            <p class="panel-sub">Downloads stay paused whenever the VPN is disconnected.</p>
+            <div class="vpn-row">
+              <div class="vpn-state">
+                <span class="vpn-dot" id="more-vpn-dot"></span>
+                <span id="vpn-label">Secured · Dallas, United States</span>
+              </div>
+              <button class="btn btn-danger-ghost btn-sm" id="vpn-toggle-btn" onclick="toggleVpn()">Disconnect</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3 class="panel-title">Storage</h3>
+            <p class="panel-sub">Free space on NAS media volume (1 empty bay left).</p>
+            <div class="disk-bar"><div class="disk-fill"></div></div>
+            <div class="disk-labels">
+              <span><strong>14.0 TB free</strong></span>
+              <span>18.0 TB used of 32.0 TB</span>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3 class="panel-title">Plex access allowlist</h3>
+            <p class="panel-sub">Only these Plex accounts can sign in when MediaBox is external.</p>
+            <div id="allowlist"></div>
+            <div class="add-user-form">
+              <input id="add-user-input" type="text" placeholder="Plex username or email" />
+              <button class="btn btn-primary btn-sm" onclick="addAllowUser()">Add</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3 class="panel-title">Apps on NAS</h3>
+            <p class="panel-sub">Quick links for home network use.</p>
+            <div class="stack-links">
+              <a class="stack-link" href="#">Radarr <span>7878</span></a>
+              <a class="stack-link" href="#">Sonarr <span>8989</span></a>
+              <a class="stack-link" href="#">Prowlarr <span>9696</span></a>
+              <a class="stack-link" href="#">qBittorrent <span>8080</span></a>
+              <a class="stack-link" href="#">SABnzbd <span>8090</span></a>
+              <a class="stack-link" href="#">Audiobookshelf <span>13378</span></a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Nav -->
+    <nav class="bottom-nav" aria-label="Bottom navigation">
+      <button data-nav="discover" class="active" onclick="setView('discover')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        Discover
+      </button>
+      <button data-nav="queue" onclick="setView('queue')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        Queue
+      </button>
+      <button data-nav="notes" onclick="setView('notes')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        Notes
+      </button>
+      <button data-nav="more" onclick="setView('more')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>
+        More
+      </button>
+    </nav>
+  </div>
+
+  <!-- Detail Sheet / Modal -->
+  <div class="modal-backdrop" id="modal-backdrop" onclick="if (event.target === this) closeDetail();">
+    <div class="modal-sheet" role="dialog" aria-modal="true" id="modal-sheet"></div>
+  </div>
+
+  <script>
+    const ITEMS = [
+      {
+        id: 0, type: 'movie', title: 'Avengers: Doomsday', year: '2026', rating: '6.6',
+        status: 'requested', requestedBy: 'Aka', added: 'Dec 20',
+        poster: 'https://image.tmdb.org/t/p/w500/jzPwsojjFStf5lR5Nm07w2hH56G.jpg',
+        backdrop: 'https://image.tmdb.org/t/p/w1280/tXNt66khUBZcusc22INKCeGRr4l.jpg',
+        desc: 'Earth’s mightiest heroes reunite against a multiversal threat orchestrated by Victor von Doom.'
+      },
+      {
+        id: 1, type: 'tv', title: 'Eshref Tek', year: '2026', rating: '8.9',
+        status: 'none', requestedBy: null, added: null,
+        poster: 'https://image.tmdb.org/t/p/w500/g7HLi8pEZR43E7wEXrJiAk8QzHx.jpg',
+        backdrop: 'https://image.tmdb.org/t/p/w1280/5cVCYkEhGyRCO7VuBttPY1q8BVl.jpg',
+        desc: 'A powerful syndicate leader finds his carefully controlled empire tested by an unexpected rival.'
+      },
+      {
+        id: 2, type: 'movie', title: 'Dune: Part Three', year: '2026', rating: '7.4',
+        status: 'none', requestedBy: null, added: null,
+        poster: 'https://image.tmdb.org/t/p/w500/d43fvHQsIMa4kpyhKXw0haEJIvI.jpg',
+        backdrop: 'https://image.tmdb.org/t/p/w1280/Ab0xvjvnZIbqKUItfX08jf1qH17.jpg',
+        desc: 'Paul Atreides faces the consequences of the holy war unleashed in his name as conspirators close in on the throne.'
+      },
+      {
+        id: 3, type: 'movie', title: 'Spider-Man: Brand New Day', year: '2026', rating: '8.4',
+        status: 'downloading', requestedBy: 'Holly', added: 'Dec 20', progress: 64, speed: '18.4 MB/s · 4m left',
+        poster: 'https://image.tmdb.org/t/p/w500/bjiS5ipwxb9JFy3XRRN4OAilSeX.jpg',
+        backdrop: 'https://image.tmdb.org/t/p/w1280/subj7knTn4DeS6KS7qI66EQKe9i.jpg',
+        desc: 'Starting over anonymously in New York, Peter Parker balances everyday life with a rising wave of street-level threats.'
+      },
+      {
+        id: 4, type: 'tv', title: 'Only Murders in the Building', year: '2021', rating: '8.4',
+        status: 'plex', requestedBy: 'Holly', added: 'Nov 14',
+        poster: 'https://image.tmdb.org/t/p/w500/tvdmO28R440JQVdThrNPrOl5vBm.jpg',
+        backdrop: 'https://image.tmdb.org/t/p/w1280/5GLTnUnyGVA2jGFFG9VcWRQGlM8.jpg',
+        desc: 'Three strangers who share an obsession with true crime suddenly find themselves wrapped up in one.'
+      },
+      {
+        id: 5, type: 'tv', title: 'Tulsa King', year: '2022', rating: '8.3',
+        status: 'plex', requestedBy: 'Aka', added: 'Nov 02',
+        poster: 'https://image.tmdb.org/t/p/w500/y13WOeZ2rz2Ezpws0RJ0I8sQpG4.jpg',
+        backdrop: 'https://image.tmdb.org/t/p/w1280/v1d3baYqMfyQKxBHXu5Pmu6vTZ3.jpg',
+        desc: 'Fresh out of prison after 25 years, a New York mafia capo is exiled to Tulsa to build a new criminal operation.'
+      },
+      {
+        id: 6, type: 'movie', title: 'Ray Gunn', year: '2026', rating: '7.9',
+        status: 'none', requestedBy: null, added: null,
+        poster: 'https://image.tmdb.org/t/p/w500/rpP29aOKpHy1FhX8OZQdUICEs2j.jpg',
+        backdrop: 'https://image.tmdb.org/t/p/w1280/un5fEbM3dDqe4V5i0z7VjKX6kmA.jpg',
+        desc: 'A hard-boiled private eye takes on a case in a retro-futuristic metropolis where humans and aliens collide.'
+      },
+      {
+        id: 7, type: 'movie', title: 'The Odyssey', year: '2026', rating: '8.0',
+        status: 'downloading', requestedBy: 'Aka', added: 'Dec 21', progress: 28, speed: '9.1 MB/s · 16m left',
+        poster: 'https://image.tmdb.org/t/p/w500/5rhTDKUhPYvpdQIijFIs5VoWsON.jpg',
+        backdrop: 'https://image.tmdb.org/t/p/w1280/iDiTY1wA35YWzTmXLTtqaxtN6tc.jpg',
+        desc: 'Odysseus embarks on a perilous ten-year voyage home to Ithaca after the fall of Troy.'
+      },
+      {
+        id: 8, type: 'tv', title: 'Dexter: Resurrection', year: '2025', rating: '8.5',
+        status: 'plex', requestedBy: 'Aka', added: 'Oct 28',
+        poster: 'https://image.tmdb.org/t/p/w500/o2Oyi3boT100bY5kCP4MBiTeetO.jpg',
+        backdrop: 'https://image.tmdb.org/t/p/w1280/vcpj6rRDS93ImHCLPY8bwBuFGjR.jpg',
+        desc: 'Dexter Morgan navigates a new life in the wake of past secrets refusing to stay buried.'
+      },
+      {
+        id: 9, type: 'tv', title: 'The Apothecary Diaries', year: '2023', rating: '8.7',
+        status: 'none', requestedBy: null, added: null,
+        poster: 'https://image.tmdb.org/t/p/w500/sJZcy8QsOPuRPiCfoCWVB3r9Ohg.jpg',
+        backdrop: 'https://image.tmdb.org/t/p/w1280/gffVOVZ2Y9cmVIZ26Gt9ByMGCYH.jpg',
+        desc: 'A sharp-witted apothecary solves mysteries inside the imperial rear palace using her knowledge of medicine and poison.'
+      },
+      {
+        id: 10, type: 'movie', title: 'I Play Rocky', year: '2026', rating: '8.1',
+        status: 'none', requestedBy: null, added: null,
+        poster: 'https://image.tmdb.org/t/p/w500/xE5tY3lppZUyG7WKKThsuYHuAHr.jpg',
+        backdrop: 'https://image.tmdb.org/t/p/w1280/1lnnjBCRLZzKRhQipK5zm61YkPe.jpg',
+        desc: 'The underdog true story behind a struggling actor’s refusal to sell his script unless he gets to star in it.'
+      },
+      {
+        id: 11, type: 'tv', title: 'Frisco King', year: '2026', rating: '8.5',
+        status: 'requested', requestedBy: 'Holly', added: 'Dec 18',
+        poster: 'https://image.tmdb.org/t/p/w500/9wNdTWthGpTZZaOBKlO07pK77pU.jpg',
+        backdrop: 'https://image.tmdb.org/t/p/w1280/4rBugdmBu7ZgrWnh5Gp5qgwvdQ.jpg',
+        desc: 'A turf war erupts across North Texas as competing families fight for control of booming suburban corridors.'
+      },
+    ];
+
+    const NOTES = [
+      { text: "I love you and think you're cute", by: 'Holly', when: 'Oct 6' },
+      { text: 'make a skull and crossbones', by: 'Holly', when: 'May 9' },
+      { text: 'send my husband notifications when I send notes', by: 'Holly', when: 'May 5' },
+    ];
+
+    const ALLOW_USERS = [
+      { name: 'aka.nnaji', role: 'Admin' },
+      { name: 'jedipwnces (Holly)', role: 'Member' },
+      { name: 'rose.kidson', role: 'Member' },
+    ];
+
+    let currentFilter = 'all';
+    let searchQuery = '';
+    let vpnConnected = true;
+
+    function badgeMarkup(status) {
+      if (status === 'plex') return '<span class="poster-badge badge-plex">On Plex</span>';
+      if (status === 'downloading') return '<span class="poster-badge badge-downloading">Downloading</span>';
+      if (status === 'requested') return '<span class="poster-badge badge-requested">Requested</span>';
+      return '<span class="poster-badge badge-add" aria-hidden="true">+</span>';
+    }
+
+    function chipMarkup(status) {
+      if (status === 'plex') return '<span class="status-chip chip-plex">On Plex</span>';
+      if (status === 'downloading') return '<span class="status-chip chip-downloading">Downloading</span>';
+      return '<span class="status-chip chip-requested">Requested</span>';
+    }
+
+    function renderGrid() {
+      const grid = document.getElementById('poster-grid');
+      const filtered = ITEMS.filter(item => {
+        if (currentFilter !== 'all' && item.type !== currentFilter) return false;
+        if (searchQuery && !item.title.toLowerCase().includes(searchQuery)) return false;
+        return true;
+      });
+      grid.innerHTML = filtered.map(item => `
+        <button class="poster-card" onclick="openDetail(${item.id})">
+          <div class="poster-frame">
+            <img src="${item.poster}" alt="${item.title}" loading="lazy" />
+            ${badgeMarkup(item.status)}
+          </div>
+          <div class="poster-title">${item.title}</div>
+          <div class="poster-sub">${item.type === 'tv' ? 'TV show' : 'Movie'} · ${item.year}</div>
+        </button>
+      `).join('');
+    }
+
+    function renderQueue() {
+      const active = ITEMS.filter(i => i.status === 'downloading');
+      const recent = ITEMS.filter(i => i.status === 'plex' || i.status === 'requested');
+
+      document.getElementById('queue-active').innerHTML = active.map(item => `
+        <button class="media-row" onclick="openDetail(${item.id})">
+          <img class="row-thumb" src="${item.poster}" alt="" />
+          <div class="row-body">
+            <div class="row-title">${item.title}</div>
+            <div class="row-meta">${item.requestedBy} · ${item.speed || 'Downloading'}</div>
+            <div class="progress-track"><div class="progress-fill" style="width:${item.progress || 40}%"></div></div>
+          </div>
+          <div class="row-side">
+            <span class="status-chip chip-downloading">${item.progress || 40}%</span>
+          </div>
+        </button>
+      `).join('');
+
+      document.getElementById('queue-recent').innerHTML = recent.map(item => `
+        <button class="media-row" onclick="openDetail(${item.id})">
+          <img class="row-thumb" src="${item.poster}" alt="" />
+          <div class="row-body">
+            <div class="row-title">${item.title}</div>
+            <div class="row-meta">Requested by ${item.requestedBy} · ${item.added}</div>
+          </div>
+          <div class="row-side">${chipMarkup(item.status)}</div>
+        </button>
+      `).join('');
+    }
+
+    function renderNotes() {
+      document.getElementById('notes-list').innerHTML = NOTES.map(n => `
+        <div class="note-item">
+          <p class="note-text">${n.text}</p>
+          <div class="note-meta">${n.by} · ${n.when}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderAllowlist() {
+      document.getElementById('allowlist').innerHTML = ALLOW_USERS.map((u, idx) => `
+        <div class="allow-row">
+          <div>
+            <div class="allow-name">${u.name}</div>
+            <div class="allow-role">${u.role}</div>
+          </div>
+          ${idx === 0 ? '<span class="status-chip chip-plex">Owner</span>' : `<button class="btn btn-secondary btn-sm" onclick="removeAllowUser(${idx})">Remove</button>`}
+        </div>
+      `).join('');
+    }
+
+    function setView(view) {
+      document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+      document.getElementById('view-' + view).classList.add('active');
+      document.querySelectorAll('[data-nav]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.nav === view);
+      });
+      const gs = document.getElementById('global-search');
+      if (gs) gs.style.display = view === 'discover' ? '' : 'none';
+      closeSearchDropdown();
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+
+    function setFilter(filter) {
+      currentFilter = filter;
+      document.querySelectorAll('.pill-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.filter === filter);
+      });
+      renderGrid();
+    }
+
+    function onSearch(val) {
+      searchQuery = val.trim().toLowerCase();
+      const dd = document.getElementById('search-dropdown');
+      if (!searchQuery) {
+        dd.classList.remove('open');
+        dd.innerHTML = '';
+        renderGrid();
+        return;
+      }
+      const hits = ITEMS.filter(i => i.title.toLowerCase().includes(searchQuery)).slice(0, 6);
+      if (hits.length === 0) {
+        dd.innerHTML = `<div class="search-ac-empty">No matches in mockup — live app searches all of TMDB.</div>`;
+      } else {
+        dd.innerHTML = hits.map(item => `
+          <button class="search-ac-row" onclick="closeSearchDropdown(); openDetail(${item.id});">
+            <img class="search-ac-thumb" src="${item.poster}" alt="" />
+            <div class="row-body">
+              <div class="row-title">${item.title}</div>
+              <div class="row-meta">${item.type === 'tv' ? 'TV show' : 'Movie'} · ${item.year} · ★ ${item.rating}</div>
+            </div>
+            <div class="row-side">${item.status === 'none' ? '<span class="status-chip chip-requested">Request</span>' : chipMarkup(item.status)}</div>
+          </button>
+        `).join('');
+      }
+      dd.classList.add('open');
+      renderGrid();
+    }
+
+    function closeSearchDropdown() {
+      const dd = document.getElementById('search-dropdown');
+      if (dd) dd.classList.remove('open');
+    }
+
+    document.addEventListener('click', e => {
+      if (!e.target.closest('#global-search')) closeSearchDropdown();
+    });
+
+    function openDetail(id) {
+      const item = ITEMS.find(i => i.id === id);
+      if (!item) return;
+
+      let statusBlock = '';
+      if (item.status === 'plex') {
+        statusBlock = `<div class="sheet-note">Ready on Plex · Requested by ${item.requestedBy} on ${item.added}.</div>`;
+      } else if (item.status === 'downloading') {
+        statusBlock = `<div class="sheet-note">Downloading (${item.progress}%) · ${item.speed} · Requested by ${item.requestedBy}.</div>`;
+      } else if (item.status === 'requested') {
+        statusBlock = `<div class="sheet-note">Queued for download · Requested by ${item.requestedBy} on ${item.added}.</div>`;
+      }
+
+      let primaryBtn = '';
+      if (item.status === 'plex') {
+        primaryBtn = `<button class="btn btn-plex" onclick="alert('Opens ${item.title.replace(/'/g, '')} directly in the Plex app')">Open in Plex</button>`;
+      } else if (item.status === 'downloading') {
+        primaryBtn = `<button class="btn btn-secondary" onclick="closeDetail(); setView('queue');">View in Queue</button>`;
+      } else if (item.status === 'requested') {
+        primaryBtn = `<button class="btn btn-secondary" onclick="closeDetail(); setView('queue');">Already requested</button>`;
+      } else {
+        primaryBtn = `<button class="btn btn-primary" onclick="requestItem(${item.id})">Request ${item.type === 'tv' ? 'show' : 'movie'}</button>`;
+      }
+
+      document.getElementById('modal-sheet').innerHTML = `
+        <div class="sheet-handle"></div>
+        <button class="sheet-close" aria-label="Close" onclick="closeDetail()">&times;</button>
+        <div class="sheet-hero"><img src="${item.backdrop}" alt="" /></div>
+        <div class="sheet-body">
+          <div class="sheet-header">
+            <img class="sheet-poster" src="${item.poster}" alt="${item.title}" />
+            <div>
+              <h2 class="sheet-title">${item.title}</h2>
+              <div class="sheet-meta">${item.type === 'tv' ? 'TV show' : 'Movie'} · ${item.year} · ★ ${item.rating}</div>
+            </div>
+          </div>
+          <p class="sheet-desc">${item.desc}</p>
+          ${statusBlock}
+          <div class="sheet-actions">
+            ${primaryBtn}
+            <button class="btn btn-secondary" onclick="closeDetail()">Close</button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('modal-backdrop').classList.add('open');
+    }
+
+    function closeDetail() {
+      document.getElementById('modal-backdrop').classList.remove('open');
+    }
+
+    function requestItem(id) {
+      const item = ITEMS.find(i => i.id === id);
+      if (!item) return;
+      item.status = 'requested';
+      item.requestedBy = 'Aka';
+      item.added = 'Just now';
+      renderGrid();
+      renderQueue();
+      openDetail(id);
+    }
+
+    function addNote() {
+      const el = document.getElementById('note-input');
+      const text = el.value.trim();
+      if (!text) return;
+      NOTES.unshift({ text, by: 'Aka', when: 'Just now' });
+      el.value = '';
+      renderNotes();
+    }
+
+    function toggleVpn() {
+      vpnConnected = !vpnConnected;
+      document.getElementById('top-vpn-dot').classList.toggle('off', !vpnConnected);
+      document.getElementById('more-vpn-dot').classList.toggle('off', !vpnConnected);
+      document.getElementById('vpn-label').textContent = vpnConnected
+        ? 'Secured · Dallas, United States'
+        : 'Disconnected — downloads paused';
+      const btn = document.getElementById('vpn-toggle-btn');
+      btn.textContent = vpnConnected ? 'Disconnect' : 'Connect';
+      btn.className = vpnConnected ? 'btn btn-danger-ghost btn-sm' : 'btn btn-primary btn-sm';
+    }
+
+    function addAllowUser() {
+      const el = document.getElementById('add-user-input');
+      const name = el.value.trim();
+      if (!name) return;
+      ALLOW_USERS.push({ name, role: 'Member' });
+      el.value = '';
+      renderAllowlist();
+    }
+
+    function removeAllowUser(idx) {
+      ALLOW_USERS.splice(idx, 1);
+      renderAllowlist();
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') closeDetail();
+    });
+
+    // Init
+    renderGrid();
+    renderQueue();
+    renderNotes();
+    renderAllowlist();
+
+    // Support URL params for direct view/detail preview
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('view')) setView(params.get('view'));
+    if (params.get('detail') !== null) openDetail(Number(params.get('detail')));
+  </script>
+</body>
+</html>
