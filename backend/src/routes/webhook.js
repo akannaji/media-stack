@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { getDb } from '../db.js';
 import { invalidateLibraryCache } from './library.js';
 import { requireAuth } from '../middleware/auth.js';
+import { sendPushToAll, getPlexOpenUrl } from '../push.js';
 
 export const webhookRouter = Router();
 
@@ -78,6 +79,15 @@ webhookRouter.post('/', checkWebhookSecret, (req, res) => {
     // Fix stuck 'queued' status in downloads table
     updateDownloadStatus(db, { eventType, arrId, tmdbId, title });
     invalidateLibraryCache();
+
+    if (eventType === 'Download' || eventType === 'MovieFileImport') {
+      sendPushToAll({
+        title: 'Ready on Plex',
+        body: `${title}${year ? ` (${year})` : ''} is ready to watch.`,
+        url: getPlexOpenUrl(),
+        tag: `ready-${tmdbId || arrId || title}`,
+      }).catch(() => {});
+    }
   }
 
   res.json({ ok: true });

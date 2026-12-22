@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { getDb } from '../db.js';
 import { requireAdmin } from '../middleware/auth.js';
+import { sendPushToAll } from '../push.js';
 
 export const requestsRouter = Router();
 
@@ -17,6 +18,14 @@ requestsRouter.post('/', (req, res) => {
     req.user?.id || null,
     req.user?.displayName || req.user?.username || null
   );
+  const who = req.user?.displayName || req.user?.username || 'Someone';
+  sendPushToAll({
+    title: `Note from ${who}`,
+    body: message.trim().slice(0, 140),
+    url: '/',
+    tag: `note-${result.lastInsertRowid}`,
+  }).catch(() => {});
+
   res.json({ ok: true, id: result.lastInsertRowid });
 });
 

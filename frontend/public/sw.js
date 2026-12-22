@@ -1,4 +1,4 @@
-// Minimal service worker so Gemini Cinema installs cleanly as a PWA.
+// Gemini Cinema service worker: PWA install + native Web Push notifications.
 // Never caches /api/* requests so auth, queue, and VPN status stay live.
 const CACHE_NAME = 'gemini-cinema-v2';
 
@@ -22,5 +22,41 @@ self.addEventListener('fetch', (event) => {
   }
   event.respondWith(
     fetch(event.request).catch(() => caches.match(event.request))
+  );
+});
+
+self.addEventListener('push', (event) => {
+  let data = { title: 'Gemini Cinema', body: '', url: '/' };
+  if (event.data) {
+    try {
+      data = { ...data, ...event.data.json() };
+    } catch {
+      data.body = event.data.text();
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'Gemini Cinema', {
+      body: data.body || '',
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      tag: data.tag,
+      data: { url: data.url || '/' },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = event.notification.data?.url || '/';
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      if (targetUrl.startsWith('/')) {
+        for (const client of list) {
+          if ('focus' in client) return client.focus();
+        }
+      }
+      if (clients.openWindow) return clients.openWindow(targetUrl);
+    })
   );
 });

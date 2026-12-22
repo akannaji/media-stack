@@ -1,6 +1,17 @@
 import { useState, useEffect } from 'react';
 import { apiFetch, formatBytes } from '../api.js';
 
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
 export function MoreView({ user, authEnabled, vpn, storage, onToggleVpn, onLogout, showToast }) {
   const isAdmin = user?.role === 'admin';
   const [users, setUsers] = useState([]);
@@ -9,7 +20,84 @@ export function MoreView({ user, authEnabled, vpn, storage, onToggleVpn, onLogou
   const [magnet, setMagnet] = useState('');
   const [addingMagnet, setAddingMagnet] = useState(false);
 
+  const pushSupported =
+    typeof window !== 'undefined' &&
+    'serviceWorker' in navigator &&
+    'PushManager' in window &&
+    'Notification' in window;
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+
   const nasHost = import.meta.env.VITE_NAS_HOST || '192.168.1.100';
+
+  useEffect(() => {
+    if (!pushSupported) return;
+    navigator.serviceWorker.ready
+      .then((reg) => reg.pushManager.getSubscription())
+      .then((sub) => setPushSubscribed(!!sub))
+      .catch(() => {});
+  }, [pushSupported]);
+
+  async function enablePush() {
+    setPushBusy(true);
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') {
+        showToast('Notification permission denied', 'error');
+        return;
+      }
+      const { publicKey } = await apiFetch('/api/push/public-key');
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey),
+      });
+      await apiFetch('/api/push/subscribe', {
+        method: 'POST',
+        body: JSON.stringify({ subscription: sub.toJSON() }),
+      });
+      setPushSubscribed(true);
+      showToast('Notifications enabled', 'success');
+    } catch (err) {
+      showToast(err.message || 'Could not enable notifications', 'error');
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
+  async function disablePush() {
+    setPushBusy(true);
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) {
+        await apiFetch('/api/push/unsubscribe', {
+          method: 'POST',
+          body: JSON.stringify({ endpoint: sub.endpoint }),
+        });
+        await sub.unsubscribe();
+      }
+      setPushSubscribed(false);
+      showToast('Notifications turned off', 'info');
+    } catch (err) {
+      showToast(err.message || 'Could not disable notifications', 'error');
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
+  async function sendTestPush() {
+    setPushBusy(true);
+    try {
+      const res = await apiFetch('/api/push/test', { method: 'POST' });
+      if (res.sent > 0) showToast('Test notification sent', 'success');
+      else showToast('No active subscriptions for this account', 'error');
+    } catch (err) {
+      showToast(err.message || 'Test failed', 'error');
+    } finally {
+      setPushBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -214,6 +302,39 @@ export function MoreView({ user, authEnabled, vpn, storage, onToggleVpn, onLogou
               </a>
             ))}
           </div>
+        </div>
+
+        <div className="panel">
+          <h3 className="panel-title">Notifications</h3>
+          <p className="panel-sub">Get alerts for requests, Ready on Plex, and new notes.</p>
+          {!pushSupported ? (
+            <div className="panel-sub" style={{ marginBottom: 0 }}>
+              Not supported in this browser (on iPhone, install to Home Screen first).
+            </div>
+          ) : (
+            <div className="vpn-row">
+              <div className="vpn-state">
+                <span className={`vpn-dot ${pushSubscribed ? '' : 'off'}`} />
+                <span>{pushSubscribed ? 'Enabled on this device' : 'Off on this device'}</span>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                {pushSubscribed ? (
+                  <>
+                    <button className="btn btn-secondary btn-sm" disabled={pushBusy} onClick={sendTestPush}>
+                      Test
+                    </button>
+                    <button className="btn btn-danger-ghost btn-sm" disabled={pushBusy} onClick={disablePush}>
+                      Turn off
+                    </button>
+                  </>
+                ) : (
+                  <button className="btn btn-primary btn-sm" disabled={pushBusy} onClick={enablePush}>
+                    {pushBusy ? 'Enabling...' : 'Enable'}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="panel">

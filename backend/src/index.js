@@ -14,6 +14,7 @@ import { webhookRouter }         from './routes/webhook.js';
 import { torrentRouter }         from './routes/torrent.js';
 import { systemRouter }          from './routes/system.js';
 import { libraryRouter }         from './routes/library.js';
+import { pushRouter }            from './routes/push.js';
 import { requireAuth }           from './middleware/auth.js';
 import { initDb }                from './db.js';
 
@@ -57,6 +58,7 @@ app.use('/api/collection',      requireAuth, collectionRouter);
 app.use('/api/torrent',         requireAuth, torrentRouter);
 app.use('/api/system',          requireAuth, systemRouter);
 app.use('/api/library',         requireAuth, libraryRouter);
+app.use('/api/push',            requireAuth, pushRouter);
 
 app.listen(PORT, () => {
   console.log(`Gemini Cinema backend running on port ${PORT}`);

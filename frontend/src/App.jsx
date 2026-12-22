@@ -102,6 +102,23 @@ export default function App() {
     } catch {}
   }, []);
 
+  const pollWebhooks = useCallback(async () => {
+    try {
+      const events = await apiFetch('/api/webhook');
+      if (Array.isArray(events) && events.length > 0) {
+        const ev = events[0];
+        const label =
+          ev.eventType === 'Grab'
+            ? `Downloading ${ev.title}`
+            : `${ev.title} is ready on Plex`;
+        showToast(label, ev.eventType === 'Grab' ? 'info' : 'success');
+        await apiFetch(`/api/webhook/${ev.id}`, { method: 'DELETE' }).catch(() => {});
+        loadHistory();
+        loadLibrary();
+      }
+    } catch {}
+  }, [showToast, loadHistory, loadLibrary]);
+
   useEffect(() => {
     if (!user) return;
     loadDiscover();
@@ -115,9 +132,10 @@ export default function App() {
     const interval = setInterval(() => {
       loadStatus();
       loadVpn();
+      pollWebhooks();
     }, 10000);
     return () => clearInterval(interval);
-  }, [user, loadDiscover, loadLibrary, loadStatus, loadHistory, loadNotes, loadVpn, loadStorage]);
+  }, [user, loadDiscover, loadLibrary, loadStatus, loadHistory, loadNotes, loadVpn, loadStorage, pollWebhooks]);
 
   const getItemMeta = useCallback(
     (item) => {

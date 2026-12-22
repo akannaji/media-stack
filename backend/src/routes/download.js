@@ -2,6 +2,7 @@ import { Router } from 'express';
 import fetch from 'node-fetch';
 import { getDb } from '../db.js';
 import { invalidateLibraryCache } from './library.js';
+import { sendPushToAll } from '../push.js';
 
 export const downloadRouter = Router();
 
@@ -66,6 +67,14 @@ downloadRouter.post('/', async (req, res) => {
       req.user?.displayName || req.user?.username || null
     );
     invalidateLibraryCache();
+
+    const who = req.user?.displayName || req.user?.username || 'Someone';
+    sendPushToAll({
+      title: 'Request received',
+      body: `${who} requested ${item.title}${item.year ? ` (${item.year})` : ''}`,
+      url: '/',
+      tag: `req-${info.lastInsertRowid}`,
+    }).catch(() => {});
 
     res.json({ ok: true, downloadId: info.lastInsertRowid, arrId });
   } catch (err) {
