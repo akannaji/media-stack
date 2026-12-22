@@ -1,6 +1,6 @@
 // Gemini Cinema service worker: PWA install + native Web Push notifications.
 // Never caches /api/* requests so auth, queue, and VPN status stay live.
-const CACHE_NAME = 'gemini-cinema-v2';
+const CACHE_NAME = 'gemini-cinema-v3';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

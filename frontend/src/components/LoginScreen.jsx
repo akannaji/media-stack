@@ -59,8 +59,13 @@ export function LoginScreen({ onAuthenticated }) {
   return (
     <div className="login-page">
       <div className="login-card">
-        <div className="login-mark">G</div>
+        <img
+          src="/icon-192.png"
+          alt="Gemini Cinema and Meth Stash"
+          className="login-mark-img"
+        />
         <h1 className="login-title">Gemini Cinema</h1>
+        <div className="login-subtitle-meth">and <span>METH</span> Stash</div>
         <p className="login-sub">
           Private movie &amp; TV requests. Sign in with an approved Plex account to continue.
         </p>

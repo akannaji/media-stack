@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Gemini Cinema and Meth Stash — Splash Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #121010;
+      --surface: #1B1817;
+      --text: #F2EDE4;
+      --muted: #A39A8F;
+      --gold: #E5A93C;
+      --gold-bright: #F5CB76;
+      --gold-core: #FFF7DE;
+      --gold-ink: #17120A;
+      --meth-glow: #B8F27C; /* subtle grungy acid-chartreuse neon contrast for METH only */
+      --line: rgba(242, 237, 228, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 50% 48%, rgba(229, 169, 60, 0.08), transparent 54%),
+        var(--bg);
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .stage {
+      width: 100%;
+      max-width: 760px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+      position: relative;
+    }
+
+    .marquee-wrap {
+      width: 100%;
+      position: relative;
+      filter: drop-shadow(0 24px 60px rgba(0, 0, 0, 0.68));
+    }
+
+    /* Full-screen blinding bloom flash during over-bright ignition surge */
+    .surge-flash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 48%, #FFFFFF 0%, rgba(255, 250, 224, 0.96) 24%, rgba(245, 203, 118, 0.72) 52%, rgba(229, 169, 60, 0.25) 78%, transparent 100%);
+      opacity: 0;
+      z-index: 5;
+    }
+
+    .playing-flash {
+      animation: screenSurge var(--dur-total, 2.6s) ease-out forwards;
+    }
+
+    @keyframes screenSurge {
+      0%, 60%   { opacity: 0; }
+      64%       { opacity: 1; }
+      68%       { opacity: 0.92; }
+      74%       { opacity: 0.62; }
+      79%       { opacity: 0.85; }
+      100%      { opacity: 0; }
+    }
+
+    #spark-canvas {
+      position: absolute;
+      inset: -80px;
+      width: calc(100% + 160px);
+      height: calc(100% + 160px);
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    svg.marquee {
+      width: 100%;
+      height: auto;
+      display: block;
+      overflow: visible;
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Unlit glass tubes */
+    .tube-off {
+      fill: rgba(24, 21, 20, 0.94);
+      stroke: rgba(229, 169, 60, 0.16);
+      stroke-width: 6;
+    }
+
+    .tube-inner-off {
+      fill: none;
+      stroke: rgba(229, 169, 60, 0.09);
+      stroke-width: 2;
+    }
+
+    /* Racing neon beam */
+    .race-glow {
+      fill: none;
+      stroke: var(--gold);
+      stroke-width: 11;
+      stroke-linecap: round;
+      stroke-dasharray: 240 1520;
+      stroke-dashoffset: 0;
+      opacity: 0;
+      filter: url(#neonGlow);
+    }
+
+    .race-core {
+      fill: none;
+      stroke: var(--gold-core);
+      stroke-width: 3.5;
+      stroke-linecap: round;
+      stroke-dasharray: 120 1640;
+      stroke-dashoffset: 0;
+      opacity: 0;
+    }
+
+    /* Full lit outline with OVER-BRIGHT surge → normal glow */
+    .outline-lit {
+      fill: none;
+      stroke: var(--gold);
+      stroke-width: 6;
+      opacity: 0;
+      filter: url(#neonGlow);
+    }
+
+    .outline-surge {
+      fill: none;
+      stroke: #FFFBE8;
+      stroke-width: 11;
+      opacity: 0;
+      filter: url(#megaGlow);
+    }
+
+    .outline-core-lit {
+      fill: none;
+      stroke: var(--gold-core);
+      stroke-width: 2;
+      opacity: 0;
+    }
+
+    .sign-text-main {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 800;
+      font-size: 54px;
+      letter-spacing: -0.03em;
+      fill: rgba(242, 237, 228, 0.1);
+      text-anchor: middle;
+    }
+
+    .sign-text-sub {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 700;
+      font-size: 26px;
+      letter-spacing: 0.1em;
+      fill: rgba(229, 169, 60, 0.12);
+      text-anchor: middle;
+    }
+
+    /* Grungy hand-scrawled tilted METH */
+    .sign-text-meth {
+      font-family: 'Permanent Marker', cursive;
+      font-size: 36px;
+      letter-spacing: 0.04em;
+      fill: rgba(229, 169, 60, 0.14);
+      transform-box: fill-box;
+      transform-origin: center;
+      transform: rotate(-4deg) translateY(3px);
+    }
+
+    .sign-star { fill: rgba(229, 169, 60, 0.14); }
+    .bulb { fill: rgba(229, 169, 60, 0.15); }
+
+    /* Playing states */
+    .playing .race-glow,
+    .playing .race-core {
+      animation: raceOutline var(--dur-race, 1.5s) cubic-bezier(0.32, 0.04, 0.36, 1) forwards;
+    }
+
+    .playing .outline-lit,
+    .playing .outline-core-lit {
+      animation: outlineIgnite var(--dur-total, 2.6s) ease forwards;
+    }
+
+    .playing .outline-surge {
+      animation: outlineSurge var(--dur-total, 2.6s) ease-out forwards;
+    }
+
+    .playing .sign-text-main {
+      animation: textMainLit var(--dur-total, 2.6s) ease forwards;
+    }
+
+    .playing .sign-text-sub {
+      animation: textSubLit var(--dur-total, 2.6s) ease forwards;
+    }
+
+    .playing .sign-text-meth {
+      animation: textMethLit var(--dur-total, 2.6s) ease forwards;
+    }
+
+    .playing .sign-star {
+      animation: starLit var(--dur-total, 2.6s) ease forwards;
+    }
+
+    .playing .bulb {
+      animation: bulbChase 0.85s linear var(--delay, 0s) 2 forwards,
+                 bulbSurge 0.65s ease-out var(--surge-delay, 1.65s) forwards;
+    }
+
+    @keyframes raceOutline {
+      0%   { stroke-dashoffset: 0; opacity: 1; }
+      74%  { opacity: 1; }
+      100% { stroke-dashoffset: -1760; opacity: 0; }
+    }
+
+    @keyframes outlineIgnite {
+      0%, 56% { opacity: 0; }
+      60%     { opacity: 1; }
+      63%     { opacity: 0.3; }
+      67%     { opacity: 1; }
+      100%    { opacity: 0.96; }
+    }
+
+    /* OVER-BRIGHT surge that fades down to calm normal glow */
+    @keyframes outlineSurge {
+      0%, 59%   { opacity: 0; }
+      64%       { opacity: 1; }
+      71%       { opacity: 0.6; }
+      76%       { opacity: 0.82; }
+      100%      { opacity: 0; }
+    }
+
+    @keyframes textMainLit {
+      0%, 57%   { fill: rgba(242, 237, 228, 0.1); filter: none; }
+      64%       { fill: #FFFFFF; filter: url(#megaGlow); }
+      70%       { fill: #FFF4D6; filter: url(#neonGlow); }
+      76%       { fill: #FFFFFF; filter: url(#megaGlow); }
+      100%      { fill: #F2EDE4; filter: url(#softTextGlow); }
+    }
+
+    @keyframes textSubLit {
+      0%, 60%   { fill: rgba(229, 169, 60, 0.12); filter: none; }
+      65%       { fill: #FFF9E0; filter: url(#megaGlow); }
+      78%       { fill: #F5CB76; filter: url(#softTextGlow); }
+      100%      { fill: #E5A93C; filter: url(#softTextGlow); }
+    }
+
+    /* Buzzing, unstable grungy METH tube — surges bright, then dies down dimmer than the rest */
+    @keyframes textMethLit {
+      0%, 61%   { fill: rgba(229, 169, 60, 0.14); filter: none; }
+      65%       { fill: #FFFFFF; filter: url(#megaGlow); }
+      69%       { fill: rgba(229, 169, 60, 0.28); filter: none; }
+      73%       { fill: #FFE699; filter: url(#grungeGlow); }
+      78%       { fill: rgba(229, 169, 60, 0.24); filter: none; }
+      83%       { fill: #E5A93C; filter: url(#grungeGlow); }
+      88%       { fill: rgba(229, 169, 60, 0.3); filter: none; }
+      92%       { fill: rgba(212, 152, 56, 0.72); filter: url(#grungeGlow); }
+      100%      { fill: rgba(168, 118, 42, 0.52); filter: none; }
+    }
+
+    @keyframes starLit {
+      0%, 59%   { fill: rgba(229, 169, 60, 0.14); filter: none; }
+      65%       { fill: #FFFFFF; filter: url(#megaGlow); }
+      100%      { fill: #F5CB76; filter: url(#softTextGlow); }
+    }
+
+    @keyframes bulbChase {
+      0%   { fill: #FFF8E0; filter: url(#softTextGlow); }
+      35%  { fill: #E5A93C; }
+      100% { fill: rgba(229, 169, 60, 0.18); }
+    }
+
+    @keyframes bulbSurge {
+      0%   { fill: #FFFFFF; filter: url(#megaGlow); }
+      100% { fill: #F5CB76; filter: url(#softTextGlow); }
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      position: relative;
+      z-index: 6;
+    }
+
+    .btn {
+      height: 40px;
+      padding: 0 18px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: var(--gold);
+      color: var(--gold-ink);
+      border-color: var(--gold);
+    }
+
+    .caption {
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+      margin: 0;
+      position: relative;
+      z-index: 6;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .playing .race-glow, .playing .race-core, .playing .outline-surge, .playing-flash { display: none; }
+      .playing .outline-lit, .playing .outline-core-lit { animation: none; opacity: 1; }
+      .playing .sign-text-main { animation: none; fill: #F2EDE4; filter: url(#softTextGlow); }
+      .playing .sign-text-sub { animation: none; fill: #E5A93C; }
+      .playing .sign-text-meth { animation: none; fill: #F5CB76; }
+      .playing .sign-star { animation: none; fill: #F5CB76; }
+      .playing .bulb { animation: none; fill: #F5CB76; }
+    }
+  </style>
+</head>
+<body>
+  <div class="surge-flash" id="surge-flash"></div>
+
+  <div class="stage">
+    <div class="marquee-wrap playing" id="marquee-wrap">
+      <canvas id="spark-canvas"></canvas>
+      <svg class="marquee" id="marquee-svg" viewBox="0 0 680 280" role="img" aria-label="Gemini Cinema and Meth Stash">
+        <defs>
+          <filter id="neonGlow" x="-35%" y="-35%" width="170%" height="170%">
+            <feGaussianBlur stdDeviation="5" result="b1" />
+            <feGaussianBlur stdDeviation="12" result="b2" />
+            <feMerge>
+              <feMergeNode in="b2" />
+              <feMergeNode in="b1" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+
+          <!-- Intense over-bright ignition bloom -->
+          <filter id="megaGlow" x="-60%" y="-60%" width="220%" height="220%">
+            <feGaussianBlur stdDeviation="8" result="m1" />
+            <feGaussianBlur stdDeviation="20" result="m2" />
+            <feGaussianBlur stdDeviation="34" result="m3" />
+            <feMerge>
+              <feMergeNode in="m3" />
+              <feMergeNode in="m2" />
+              <feMergeNode in="m1" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+
+          <filter id="softTextGlow" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="3.2" result="tb" />
+            <feMerge>
+              <feMergeNode in="tb" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+
+          <!-- Subtle rough/cracked neon texture for grungy METH lettering -->
+          <filter id="grungeGlow" x="-30%" y="-30%" width="160%" height="160%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="2" seed="7" result="noise" />
+            <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.9" xChannelSelector="R" yChannelSelector="G" result="rough" />
+            <feGaussianBlur in="rough" stdDeviation="3.8" result="gb" />
+            <feMerge>
+              <feMergeNode in="gb" />
+              <feMergeNode in="rough" />
+            </feMerge>
+          </filter>
+        </defs>
+
+        <!-- Dim sign backing -->
+        <rect class="tube-off" x="34" y="34" width="612" height="212" rx="34" />
+        <rect class="tube-inner-off" x="50" y="50" width="580" height="180" rx="22" />
+
+        <!-- Racing neon chase -->
+        <rect class="race-glow" x="34" y="34" width="612" height="212" rx="34" pathLength="1760" />
+        <rect class="race-core" x="34" y="34" width="612" height="212" rx="34" pathLength="1760" />
+
+        <!-- Full lit sign + over-bright surge layer -->
+        <rect class="outline-lit" x="34" y="34" width="612" height="212" rx="34" />
+        <rect class="outline-surge" x="34" y="34" width="612" height="212" rx="34" />
+        <rect class="outline-core-lit" x="34" y="34" width="612" height="212" rx="34" />
+
+        <g id="bulbs"></g>
+
+        <!-- Gemini 4-point star -->
+        <path class="sign-star" d="M340 62 L345 77 L360 82 L345 87 L340 102 L335 87 L320 82 L335 77 Z" />
+
+        <!-- Main title -->
+        <text class="sign-text-main" x="340" y="152">Gemini Cinema</text>
+
+        <!-- Subtitle with grungy tilted Permanent Marker "METH" -->
+        <text class="sign-text-sub" x="340" y="200">
+          <tspan>AND </tspan>
+          <tspan class="sign-text-meth">METH</tspan>
+          <tspan> STASH</tspan>
+        </text>
+      </svg>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-primary" onclick="replay(2.6, 1.5)">Replay (2.6s)</button>
+      <button class="btn" onclick="replay(1.8, 1.05)">Fast (1.8s)</button>
+    </div>
+    <p class="caption">Random bulb sparks + over-bright surge fade + grungy flickering <strong>METH</strong> tube.</p>
+  </div>
+
+  <script>
+    const svg = document.getElementById('marquee-svg');
+    const bulbsGroup = document.getElementById('bulbs');
+    const canvas = document.getElementById('spark-canvas');
+    const ctx = canvas.getContext('2d');
+
+    // Place chasing bulbs evenly around frame
+    const pts = [];
+    const x0 = 56, x1 = 624, y0 = 20, y1 = 260;
+    for (let x = x0; x <= x1; x += 36) pts.push([x, y0]);
+    for (let y = 44; y <= 236; y += 36) pts.push([660, y]);
+    for (let x = x1; x >= x0; x -= 36) pts.push([x, y1]);
+    for (let y = 236; y >= 44; y -= 36) pts.push([20, y]);
+
+    pts.forEach(([cx, cy], i) => {
+      const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      c.setAttribute('cx', cx);
+      c.setAttribute('cy', cy);
+      c.setAttribute('r', '3.7');
+      c.setAttribute('class', 'bulb');
+      c.style.setProperty('--delay', `${(i * 0.022).toFixed(3)}s`);
+      bulbsGroup.appendChild(c);
+    });
+
+    // ── Spark particle engine ─────────────────────────────────────────────────
+    let sparks = [];
+    let rafId = null;
+    let timers = [];
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function svgToCanvas(sx, sy) {
+      const cRect = canvas.getBoundingClientRect();
+      const sRect = svg.getBoundingClientRect();
+      const scaleX = sRect.width / 680;
+      const scaleY = sRect.height / 280;
+      return [
+        (sRect.left - cRect.left) + sx * scaleX,
+        (sRect.top - cRect.top) + sy * scaleY,
+      ];
+    }
+
+    function emitSparks(sx, sy, count = 12, speedScale = 1) {
+      const [x, y] = svgToCanvas(sx, sy);
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = (1.6 + Math.random() * 4.4) * speedScale;
+        sparks.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 0.8,
+          life: 1,
+          decay: 0.022 + Math.random() * 0.028,
+          size: 1.4 + Math.random() * 2.2,
+          hot: Math.random() > 0.35,
+        });
+      }
+      if (!rafId) tickSparks();
+    }
+
+    function tickSparks() {
+      const rect = canvas.getBoundingClientRect();
+      ctx.clearRect(0, 0, rect.width, rect.height);
+      sparks = sparks.filter(s => s.life > 0);
+
+      for (const s of sparks) {
+        s.x += s.vx;
+        s.y += s.vy;
+        s.vy += 0.14; // gravity
+        s.vx *= 0.985;
+        s.life -= s.decay;
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, s.life);
+        ctx.strokeStyle = s.hot ? '#FFF7D6' : '#E5A93C';
+        ctx.shadowColor = '#F5CB76';
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = s.size;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.lineTo(s.x - s.vx * 2.4, s.y - s.vy * 2.4);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (sparks.length > 0) {
+        rafId = requestAnimationFrame(tickSparks);
+      } else {
+        rafId = null;
+      }
+    }
+
+    function clearTimers() {
+      timers.forEach(t => clearTimeout(t));
+      timers = [];
+    }
+
+    function replay(totalSec, raceSec) {
+      clearTimers();
+      sparks = [];
+      resizeCanvas();
+
+      const wrap = document.getElementById('marquee-wrap');
+      const flash = document.getElementById('surge-flash');
+      wrap.style.setProperty('--dur-total', `${totalSec}s`);
+      wrap.style.setProperty('--dur-race', `${raceSec}s`);
+      flash.style.setProperty('--dur-total', `${totalSec}s`);
+
+      const surgeMs = Math.round(totalSec * 640);
+      wrap.querySelectorAll('.bulb').forEach(b => {
+        b.style.setProperty('--surge-delay', `${(surgeMs / 1000).toFixed(2)}s`);
+      });
+
+      wrap.classList.remove('playing');
+      flash.classList.remove('playing-flash');
+      void wrap.offsetWidth;
+      wrap.classList.add('playing');
+      flash.classList.add('playing-flash');
+
+      // Schedule intermittent sparks as the light hits bulbs around the frame
+      pts.forEach(([bx, by], i) => {
+        if (Math.random() < 0.28) {
+          const hitMs = Math.round(i * 22);
+          if (hitMs < surgeMs) {
+            timers.push(setTimeout(() => emitSparks(bx, by, 7 + Math.floor(Math.random() * 6), 0.85), hitMs));
+          }
+        }
+      });
+
+      // MASSIVE blinding spark explosion when the full sign ignites!
+      const blastPoints = [
+        [34, 34], [646, 34], [646, 246], [34, 246],
+        [185, 34], [340, 34], [495, 34],
+        [185, 246], [340, 246], [495, 246],
+        [34, 140], [646, 140],
+        [240, 148], [340, 148], [440, 148], [295, 195],
+      ];
+      timers.push(setTimeout(() => {
+        blastPoints.forEach(([cx, cy]) => emitSparks(cx, cy, 26, 1.85));
+      }, surgeMs));
+      // Secondary crackle wave right after peak flash
+      timers.push(setTimeout(() => {
+        [[34, 34], [646, 34], [646, 246], [34, 246], [340, 140]].forEach(([cx, cy]) => emitSparks(cx, cy, 20, 1.5));
+      }, surgeMs + 110));
+
+      // Extra grungy spark near "METH" during its buzz flicker
+      timers.push(setTimeout(() => {
+        emitSparks(312, 195, 10, 0.9);
+      }, Math.round(totalSec * 730)));
+
+      // Continuous sizzling stream of falling sparks off "METH" right after it dims out
+      const dimStart = Math.round(totalSec * 940);
+      for (let d = 0; d < 20; d++) {
+        timers.push(setTimeout(() => {
+          const sx = 264 + Math.random() * 102;
+          const [x, y] = svgToCanvas(sx, 196);
+          const count = 6 + Math.floor(Math.random() * 4);
+          for (let i = 0; i < count; i++) {
+            sparks.push({
+              x: x + (Math.random() - 0.5) * 16,
+              y: y + (Math.random() - 0.5) * 4,
+              vx: (Math.random() - 0.5) * 1.9,
+              vy: 1.4 + Math.random() * 2.8,
+              life: 1,
+              decay: 0.011 + Math.random() * 0.012,
+              size: 1.3 + Math.random() * 2.1,
+              hot: Math.random() > 0.25,
+            });
+          }
+          if (!rafId) tickSparks();
+        }, dimStart + d * 42));
+      }
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      replay(2.6, 1.5);
+    }
+  </script>
+</body>
+</html>

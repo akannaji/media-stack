@@ -1061,3 +1061,286 @@ main {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* ── Concept 3 Neon Ticket Brand Mark & Login ────────────────────────────── */
+.brand-mark-img {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  object-fit: cover;
+  display: block;
+  border: 1px solid rgba(229, 169, 60, 0.25);
+}
+
+.login-mark-img {
+  width: 78px;
+  height: 78px;
+  border-radius: 18px;
+  object-fit: cover;
+  display: block;
+  margin: 0 auto 16px;
+  border: 1px solid rgba(229, 169, 60, 0.28);
+  box-shadow: 0 0 28px rgba(229, 169, 60, 0.18);
+}
+
+.login-subtitle-meth {
+  margin: -4px 0 18px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+  text-transform: uppercase;
+}
+
+.login-subtitle-meth span {
+  font-family: 'Permanent Marker', cursive;
+  font-size: 17px;
+  letter-spacing: 0.04em;
+  color: rgba(188, 134, 48, 0.85);
+  display: inline-block;
+  transform: rotate(-3deg);
+  margin: 0 2px;
+}
+
+/* ── Neon Marquee Splash Screen ──────────────────────────────────────────── */
+.splash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background:
+    radial-gradient(circle at 50% 48%, rgba(229, 169, 60, 0.08), transparent 54%),
+    var(--bg);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  overflow: hidden;
+  cursor: pointer;
+  opacity: 1;
+  transition: opacity 420ms ease;
+}
+
+.splash-overlay.fading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.splash-surge-flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 48%, #FFFFFF 0%, rgba(255, 250, 224, 0.96) 24%, rgba(245, 203, 118, 0.72) 52%, rgba(229, 169, 60, 0.25) 78%, transparent 100%);
+  opacity: 0;
+  z-index: 5;
+}
+
+.splash-surge-flash.playing-flash {
+  animation: spScreenSurge var(--dur-total, 2.6s) ease-out forwards;
+}
+
+@keyframes spScreenSurge {
+  0%, 60% { opacity: 0; }
+  64%     { opacity: 1; }
+  68%     { opacity: 0.92; }
+  74%     { opacity: 0.62; }
+  79%     { opacity: 0.85; }
+  100%    { opacity: 0; }
+}
+
+.splash-marquee-wrap {
+  width: 100%;
+  max-width: 720px;
+  position: relative;
+  filter: drop-shadow(0 24px 60px rgba(0, 0, 0, 0.68));
+}
+
+.splash-spark-canvas {
+  position: absolute;
+  inset: -80px;
+  width: calc(100% + 160px);
+  height: calc(100% + 160px);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.splash-marquee {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+  position: relative;
+  z-index: 2;
+}
+
+.splash-tube-off {
+  fill: rgba(24, 21, 20, 0.94);
+  stroke: rgba(229, 169, 60, 0.16);
+  stroke-width: 6;
+}
+
+.splash-tube-inner-off {
+  fill: none;
+  stroke: rgba(229, 169, 60, 0.09);
+  stroke-width: 2;
+}
+
+.splash-race-glow {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 11;
+  stroke-linecap: round;
+  stroke-dasharray: 240 1520;
+  stroke-dashoffset: 0;
+  opacity: 0;
+  filter: url(#spNeonGlow);
+}
+
+.splash-race-core {
+  fill: none;
+  stroke: #FFF7DE;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-dasharray: 120 1640;
+  stroke-dashoffset: 0;
+  opacity: 0;
+}
+
+.splash-outline-lit {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 6;
+  opacity: 0;
+  filter: url(#spNeonGlow);
+}
+
+.splash-outline-surge {
+  fill: none;
+  stroke: #FFFBE8;
+  stroke-width: 11;
+  opacity: 0;
+  filter: url(#spMegaGlow);
+}
+
+.splash-outline-core-lit {
+  fill: none;
+  stroke: #FFF7DE;
+  stroke-width: 2;
+  opacity: 0;
+}
+
+.splash-text-main {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-weight: 800;
+  font-size: 54px;
+  letter-spacing: -0.03em;
+  fill: rgba(242, 237, 228, 0.1);
+  text-anchor: middle;
+}
+
+.splash-text-sub {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-weight: 700;
+  font-size: 26px;
+  letter-spacing: 0.1em;
+  fill: rgba(229, 169, 60, 0.12);
+  text-anchor: middle;
+}
+
+.splash-text-meth {
+  font-family: 'Permanent Marker', cursive;
+  font-size: 36px;
+  letter-spacing: 0.04em;
+  fill: rgba(229, 169, 60, 0.14);
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: rotate(-4deg) translateY(3px);
+}
+
+.splash-sign-star { fill: rgba(229, 169, 60, 0.14); }
+.splash-bulb { fill: rgba(229, 169, 60, 0.15); }
+
+.splash-marquee-wrap.playing .splash-race-glow,
+.splash-marquee-wrap.playing .splash-race-core {
+  animation: spRaceOutline var(--dur-race, 1.5s) cubic-bezier(0.32, 0.04, 0.36, 1) forwards;
+}
+.splash-marquee-wrap.playing .splash-outline-lit,
+.splash-marquee-wrap.playing .splash-outline-core-lit {
+  animation: spOutlineIgnite var(--dur-total, 2.6s) ease forwards;
+}
+.splash-marquee-wrap.playing .splash-outline-surge {
+  animation: spOutlineSurge var(--dur-total, 2.6s) ease-out forwards;
+}
+.splash-marquee-wrap.playing .splash-text-main {
+  animation: spTextMainLit var(--dur-total, 2.6s) ease forwards;
+}
+.splash-marquee-wrap.playing .splash-text-sub {
+  animation: spTextSubLit var(--dur-total, 2.6s) ease forwards;
+}
+.splash-marquee-wrap.playing .splash-text-meth {
+  animation: spTextMethLit var(--dur-total, 2.6s) ease forwards;
+}
+.splash-marquee-wrap.playing .splash-sign-star {
+  animation: spStarLit var(--dur-total, 2.6s) ease forwards;
+}
+.splash-marquee-wrap.playing .splash-bulb {
+  animation: spBulbChase 0.85s linear var(--delay, 0s) 2 forwards,
+             spBulbSurge 0.65s ease-out var(--surge-delay, 1.65s) forwards;
+}
+
+@keyframes spRaceOutline {
+  0%   { stroke-dashoffset: 0; opacity: 1; }
+  74%  { opacity: 1; }
+  100% { stroke-dashoffset: -1760; opacity: 0; }
+}
+@keyframes spOutlineIgnite {
+  0%, 56% { opacity: 0; }
+  60%     { opacity: 1; }
+  63%     { opacity: 0.3; }
+  67%     { opacity: 1; }
+  100%    { opacity: 0.96; }
+}
+@keyframes spOutlineSurge {
+  0%, 59% { opacity: 0; }
+  64%     { opacity: 1; }
+  71%     { opacity: 0.6; }
+  76%     { opacity: 0.82; }
+  100%    { opacity: 0; }
+}
+@keyframes spTextMainLit {
+  0%, 57% { fill: rgba(242, 237, 228, 0.1); filter: none; }
+  64%     { fill: #FFFFFF; filter: url(#spMegaGlow); }
+  70%     { fill: #FFF4D6; filter: url(#spNeonGlow); }
+  76%     { fill: #FFFFFF; filter: url(#spMegaGlow); }
+  100%    { fill: #F2EDE4; filter: url(#spSoftTextGlow); }
+}
+@keyframes spTextSubLit {
+  0%, 60% { fill: rgba(229, 169, 60, 0.12); filter: none; }
+  65%     { fill: #FFF9E0; filter: url(#spMegaGlow); }
+  78%     { fill: #F5CB76; filter: url(#spSoftTextGlow); }
+  100%    { fill: #E5A93C; filter: url(#spSoftTextGlow); }
+}
+@keyframes spTextMethLit {
+  0%, 61%   { fill: rgba(229, 169, 60, 0.14); filter: none; }
+  65%       { fill: #FFFFFF; filter: url(#spMegaGlow); }
+  69%       { fill: rgba(229, 169, 60, 0.28); filter: none; }
+  73%       { fill: #FFE699; filter: url(#spGrungeGlow); }
+  78%       { fill: rgba(229, 169, 60, 0.24); filter: none; }
+  83%       { fill: #E5A93C; filter: url(#spGrungeGlow); }
+  88%       { fill: rgba(229, 169, 60, 0.3); filter: none; }
+  92%       { fill: rgba(212, 152, 56, 0.72); filter: url(#spGrungeGlow); }
+  100%      { fill: rgba(168, 118, 42, 0.52); filter: none; }
+}
+@keyframes spStarLit {
+  0%, 59% { fill: rgba(229, 169, 60, 0.14); filter: none; }
+  65%     { fill: #FFFFFF; filter: url(#spMegaGlow); }
+  100%    { fill: #F5CB76; filter: url(#spSoftTextGlow); }
+}
+@keyframes spBulbChase {
+  0%   { fill: #FFF8E0; filter: url(#spSoftTextGlow); }
+  35%  { fill: #E5A93C; }
+  100% { fill: rgba(229, 169, 60, 0.18); }
+}
+@keyframes spBulbSurge {
+  0%   { fill: #FFFFFF; filter: url(#spMegaGlow); }
+  100% { fill: #F5CB76; filter: url(#spSoftTextGlow); }
+}

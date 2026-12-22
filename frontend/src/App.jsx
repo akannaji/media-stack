@@ -7,6 +7,7 @@ import { QueueView } from './components/QueueView.jsx';
 import { NotesView } from './components/NotesView.jsx';
 import { MoreView } from './components/MoreView.jsx';
 import { DetailSheet } from './components/DetailSheet.jsx';
+import { SplashScreen } from './components/SplashScreen.jsx';
 
 export default function App() {
   const [authChecked, setAuthChecked] = useState(false);
@@ -24,6 +25,13 @@ export default function App() {
   const [storage, setStorage] = useState(null);
 
   const [selectedItem, setSelectedItem] = useState(null);
+  const [showSplash, setShowSplash] = useState(() => {
+    try {
+      return !sessionStorage.getItem('gc_splash_shown');
+    } catch {
+      return true;
+    }
+  });
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
 
@@ -231,16 +239,27 @@ export default function App() {
     setUser(null);
   }
 
+  function dismissSplash() {
+    try { sessionStorage.setItem('gc_splash_shown', '1'); } catch {}
+    setShowSplash(false);
+  }
+
   if (!authChecked) {
     return (
-      <div className="login-page">
-        <div className="login-mark">G</div>
-      </div>
+      <>
+        {showSplash && <SplashScreen onDone={dismissSplash} />}
+        <div className="login-page" />
+      </>
     );
   }
 
   if (!user) {
-    return <LoginScreen onAuthenticated={(u) => setUser(u)} />;
+    return (
+      <>
+        {showSplash && <SplashScreen onDone={dismissSplash} />}
+        <LoginScreen onAuthenticated={(u) => setUser(u)} />
+      </>
+    );
   }
 
   const navItems = [
@@ -254,10 +273,11 @@ export default function App() {
 
   return (
     <div className="shell">
+      {showSplash && <SplashScreen onDone={dismissSplash} />}
       <header className="topbar">
         <div className="topbar-inner">
           <button className="brand" onClick={() => setView('discover')}>
-            <div className="brand-mark">G</div>
+            <img src="/icon-192.png" alt="" className="brand-mark-img" />
             <span className="brand-name">Gemini Cinema</span>
           </button>
 
