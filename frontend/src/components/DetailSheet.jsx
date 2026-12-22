@@ -67,7 +67,9 @@ export function DetailSheet({ item, status, meta, onClose, onRequest, onGoQueue 
       <div className="modal-sheet" role="dialog" aria-modal="true" aria-label={item.title}>
         <div className="sheet-handle" />
         <button className="sheet-close" aria-label="Close" onClick={onClose}>
-          &times;
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+            <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
+          </svg>
         </button>
 
         <div className="sheet-hero">

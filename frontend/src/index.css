@@ -893,11 +893,12 @@ main {
   border: 1px solid rgba(255, 255, 255, 0.2);
   background: rgba(18, 16, 16, 0.68);
   color: var(--text);
-  font-size: 18px;
-  line-height: 1;
+  padding: 0;
+  line-height: 0;
   cursor: pointer;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .sheet-body {
