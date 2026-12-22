@@ -93,19 +93,24 @@ export function SplashScreen({ onDone }) {
         s.vy += 0.14;
         s.vx *= 0.985;
         s.life -= s.decay;
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, s.life);
-        ctx.strokeStyle = s.hot ? '#FFF7D6' : '#E5A93C';
-        ctx.shadowColor = '#F5CB76';
-        ctx.shadowBlur = 10;
-        ctx.lineWidth = s.size;
+        ctx.globalAlpha = Math.max(0, s.life * 0.35);
+        ctx.strokeStyle = '#F5CB76';
+        ctx.lineWidth = s.size * 2.6;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(s.x, s.y);
-        ctx.lineTo(s.x - s.vx * 2.4, s.y - s.vy * 2.4);
+        ctx.lineTo(s.x - s.vx * 2.2, s.y - s.vy * 2.2);
         ctx.stroke();
-        ctx.restore();
+
+        ctx.globalAlpha = Math.max(0, s.life);
+        ctx.strokeStyle = s.hot ? '#FFF7D6' : '#E5A93C';
+        ctx.lineWidth = s.size;
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.lineTo(s.x - s.vx * 2.2, s.y - s.vy * 2.2);
+        ctx.stroke();
       }
+      ctx.globalAlpha = 1;
       if (sparks.length > 0) rafId = requestAnimationFrame(tickSparks);
       else rafId = null;
     }
@@ -132,19 +137,18 @@ export function SplashScreen({ onDone }) {
       }
     });
 
-    // Blinding ignition spark burst
+    // Blinding ignition spark burst (fast, crisp, 60fps on mobile)
     const blastPoints = [
       [34, 34], [646, 34], [646, 246], [34, 246],
-      [185, 34], [340, 34], [495, 34],
-      [185, 246], [340, 246], [495, 246],
+      [340, 34], [340, 246],
       [34, 140], [646, 140],
-      [240, 148], [340, 148], [440, 148], [295, 195],
+      [340, 148], [295, 195],
     ];
     timers.push(setTimeout(() => {
-      blastPoints.forEach(([cx, cy]) => emitSparks(cx, cy, 26, 1.85));
+      blastPoints.forEach(([cx, cy]) => emitSparks(cx, cy, 14, 1.8));
     }, surgeMs));
     timers.push(setTimeout(() => {
-      [[34, 34], [646, 34], [646, 246], [34, 246], [340, 140]].forEach(([cx, cy]) => emitSparks(cx, cy, 20, 1.5));
+      [[34, 34], [646, 34], [646, 246], [34, 246]].forEach(([cx, cy]) => emitSparks(cx, cy, 12, 1.45));
     }, surgeMs + 110));
 
     // Flicker spark near METH
@@ -204,40 +208,32 @@ export function SplashScreen({ onDone }) {
       <div className="splash-marquee-wrap" ref={wrapRef}>
         <svg className="splash-marquee" ref={svgRef} viewBox="0 0 680 280" role="img" aria-label="Gemini Cinema and Meth Stash">
           <defs>
-            <filter id="spNeonGlow" x="-35%" y="-35%" width="170%" height="170%">
-              <feGaussianBlur stdDeviation="5" result="b1" />
-              <feGaussianBlur stdDeviation="12" result="b2" />
+            <filter id="spNeonGlow" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="4.5" result="b1" />
               <feMerge>
-                <feMergeNode in="b2" />
                 <feMergeNode in="b1" />
                 <feMergeNode in="SourceGraphic" />
               </feMerge>
             </filter>
-            <filter id="spMegaGlow" x="-60%" y="-60%" width="220%" height="220%">
-              <feGaussianBlur stdDeviation="8" result="m1" />
-              <feGaussianBlur stdDeviation="20" result="m2" />
-              <feGaussianBlur stdDeviation="34" result="m3" />
+            <filter id="spMegaGlow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="9" result="m1" />
               <feMerge>
-                <feMergeNode in="m3" />
-                <feMergeNode in="m2" />
                 <feMergeNode in="m1" />
                 <feMergeNode in="SourceGraphic" />
               </feMerge>
             </filter>
-            <filter id="spSoftTextGlow" x="-20%" y="-20%" width="140%" height="140%">
-              <feGaussianBlur stdDeviation="3.2" result="tb" />
+            <filter id="spSoftTextGlow" x="-15%" y="-15%" width="130%" height="130%">
+              <feGaussianBlur stdDeviation="2.5" result="tb" />
               <feMerge>
                 <feMergeNode in="tb" />
                 <feMergeNode in="SourceGraphic" />
               </feMerge>
             </filter>
-            <filter id="spGrungeGlow" x="-30%" y="-30%" width="160%" height="160%">
-              <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="2" seed="7" result="noise" />
-              <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.9" xChannelSelector="R" yChannelSelector="G" result="rough" />
-              <feGaussianBlur in="rough" stdDeviation="3.8" result="gb" />
+            <filter id="spGrungeGlow" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="3.2" result="gb" />
               <feMerge>
                 <feMergeNode in="gb" />
-                <feMergeNode in="rough" />
+                <feMergeNode in="SourceGraphic" />
               </feMerge>
             </filter>
           </defs>

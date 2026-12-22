@@ -1131,6 +1131,7 @@ main {
   background:
     radial-gradient(circle at 50% 48%, #FFFFFF 0%, rgba(255, 250, 224, 0.96) 24%, rgba(245, 203, 118, 0.72) 52%, rgba(229, 169, 60, 0.25) 78%, transparent 100%);
   opacity: 0;
+  will-change: opacity;
   z-index: 5;
 }
 
