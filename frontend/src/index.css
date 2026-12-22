@@ -640,6 +640,14 @@ main {
 .chip-plex { background: var(--plex-bg); color: #7EE0B0; }
 .chip-downloading { background: var(--info-bg); color: #9CC7F7; }
 .chip-requested { background: var(--warn-bg); color: #F5CB76; }
+.chip-add {
+  background: var(--surface-3);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 .chip-error { background: var(--danger-bg); color: #F49B8F; }
 
 .empty-state {

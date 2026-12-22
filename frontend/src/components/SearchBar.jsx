@@ -5,7 +5,14 @@ function statusChip(status) {
   if (status === 'plex') return <span className="status-chip chip-plex">On Plex</span>;
   if (status === 'downloading') return <span className="status-chip chip-downloading">Downloading</span>;
   if (status === 'requested') return <span className="status-chip chip-requested">Requested</span>;
-  return <span className="status-chip chip-requested">Request</span>;
+  return (
+    <span className="status-chip chip-add">
+      <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+        <path d="M8 3.25v9.5M3.25 8h9.5" />
+      </svg>
+      Add
+    </span>
+  );
 }
 
 export function SearchBar({ getItemStatus, onSelectItem }) {
