@@ -114,6 +114,24 @@ a:focus-visible {
   white-space: nowrap;
 }
 
+.brand-name-desktop { display: none; }
+.brand-name-mobile { display: inline; }
+
+.brand-meth {
+  font-family: 'Permanent Marker', cursive;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+  color: rgba(229, 169, 60, 0.85);
+  display: inline-block;
+  transform: rotate(-3deg);
+  margin: 0 1px;
+}
+
+@media (min-width: 960px) {
+  .brand-name-desktop { display: inline; }
+  .brand-name-mobile { display: none; }
+}
+
 .desktop-nav {
   display: none;
   align-items: center;

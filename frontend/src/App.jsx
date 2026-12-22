@@ -25,6 +25,7 @@ export default function App() {
   const [storage, setStorage] = useState(null);
 
   const [selectedItem, setSelectedItem] = useState(null);
+  const [avatarBroken, setAvatarBroken] = useState(false);
   const [showSplash, setShowSplash] = useState(() => {
     try {
       return !sessionStorage.getItem('gc_splash_shown');
@@ -278,7 +279,10 @@ export default function App() {
         <div className="topbar-inner">
           <button className="brand" onClick={() => setView('discover')}>
             <img src="/icon-192.png" alt="" className="brand-mark-img" />
-            <span className="brand-name">Gemini Cinema</span>
+            <span className="brand-name brand-name-mobile">GC Stash</span>
+            <span className="brand-name brand-name-desktop">
+              Gemini Cinema &amp; <span className="brand-meth">Meth</span> Stash
+            </span>
           </button>
 
           <nav className="desktop-nav" aria-label="Main">
@@ -310,8 +314,8 @@ export default function App() {
               title={user.displayName || user.username || 'Account'}
               onClick={() => setView('more')}
             >
-              {user.avatar ? (
-                <img src={user.avatar} alt="" />
+              {user.avatar && !avatarBroken ? (
+                <img src={user.avatar} alt="" onError={() => setAvatarBroken(true)} />
               ) : (
                 getInitials(user.displayName || user.username)
               )}
