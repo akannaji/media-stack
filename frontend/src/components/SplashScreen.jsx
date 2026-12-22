@@ -200,8 +200,8 @@ export function SplashScreen({ onDone }) {
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ') finish(); }}
     >
       <div className="splash-surge-flash" ref={flashRef} />
+      <canvas className="splash-spark-canvas" ref={canvasRef} />
       <div className="splash-marquee-wrap" ref={wrapRef}>
-        <canvas className="splash-spark-canvas" ref={canvasRef} />
         <svg className="splash-marquee" ref={svgRef} viewBox="0 0 680 280" role="img" aria-label="Gemini Cinema and Meth Stash">
           <defs>
             <filter id="spNeonGlow" x="-35%" y="-35%" width="170%" height="170%">
