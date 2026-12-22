@@ -1,22 +1,26 @@
 # SPEC.md — MediaBox / Media Stack Specification
 
-Living specification for `Z:\automation\media-stack\`. Describes the current architecture and the planned feature set so any contributor or AI agent can implement changes consistently.
+Living specification for `C:\Users\Akama\projects\media-stack` (deployed to `/volume1/plex/automation/media-stack` on the NAS via `deploy.ps1`). Describes the current v1 baseline and the v2/v3 roadmap.
 
 ---
 
-## 1. Current State (Baseline)
+## 1. Current State (v1 Baseline — `tag: v1-baseline`)
 
-### Hardware & Host Layout
-- Host: **UGREEN DXP4800 Plus** (upgraded RAM, 2× SSD cache drives)
+### Hardware & Workflow
+- Host: **UGREEN DXP4800 Plus** (`your-nas`, `192.168.1.100`), upgraded RAM, 2× SSD cache drives.
+- Storage: ~14 TB currently free, 1 empty bay available for a future 16 TB RAID 5 drive.
 - Persistent host root: `/volume1/plex/`
   - Configs: `/volume1/plex/media/config/<service>`
   - Downloads: `/volume1/plex/downloads`
   - Media libraries: `/volume1/plex/media/{movies,tv,audiobooks}`
-- Stack orchestration: single `docker-compose.yml` + helper scripts (`stack-*.sh`, `qbit-*.sh`).
+- Dev / deploy workflow:
+  - Local Git repo: `C:\Users\Akama\projects\media-stack` → private GitHub remote (`akannaji/media-stack`)
+  - Live deploy: `powershell -ExecutionPolicy Bypass -File .\deploy.ps1` (`-DryRun`, `-Rebuild`) → `Z:\automation\media-stack` (never touches `.env`, `backup/`, `satisfactory/`, or runtime data).
 
 ### MediaBox Custom App
-- **Frontend** (`media-frontend`, port `3000 → 80`): React 18 SPA built with Vite, served via nginx. Components: `Discover`, `Library`, `SearchBar`, `StatusPanel`, `MagnetDrop`, `VpnBanner`, `FeatureRequest`.
-- **Backend** (`media-backend`, port `3001 → 3001`): Express ESM API with SQLite (`/data/mediabox.db`).
+- **Frontend** (`media-frontend`, port `3000 → 80`): React 18 SPA built with Vite, served via nginx. Already uses relative `/api/...` paths (no hardcoded LAN IPs in `frontend/src`).
+  - Components: `Discover`, `Library`, `SearchBar`, `StatusPanel`, `MagnetDrop`, `VpnBanner`, `FeatureRequest`.
+- **Backend** (`media-backend`, port `3001 → 3001`): Express ESM API with SQLite (`/data/mediabox.db`, 276 rows in `downloads`, 3 rows in `feature_requests`).
   - Existing routes:
     - `GET /api/health`
     - `GET /api/search?q=&type=` (TMDB + OpenLibrary, 5m in-memory cache)
@@ -31,109 +35,98 @@ Living specification for `Z:\automation\media-stack\`. Describes the current arc
     - `POST/GET /api/webhook`, `DELETE /api/webhook/:id` (in-memory event queue for Radarr/Sonarr)
     - `POST/GET /api/requests`, `DELETE /api/requests/:id` (SQLite `feature_requests`)
 
-### Known Gaps / Tech Debt
+### Known v1 Gaps / Tech Debt
 - **No authentication** on `media-backend` or `media-frontend` — currently safe only on LAN.
+- `downloads.status` stays `'queued'` forever (never updated after insert).
 - `gluetun:8000` control server runs with `HTTP_CONTROL_SERVER_AUTH_DEFAULT_ROLE={"auth":"none"}`.
-- `download.js` still contains an unused `addToReadarr` helper (`shelfarr` replaced Readarr).
+- `.env.example` only lists `NORDVPN_PRIVATE_KEY` (missing the other 8 live vars used by `docker-compose.yml`).
+- `download.js` contains an unused `addToReadarr` helper (`shelfarr` replaced Readarr).
 - `webhook.js` stores events in memory only (lost on container restart).
-- `docker-compose.yml` does not include Plex itself (presumably running natively on the NAS or in another stack).
+- `docker-compose.yml` does not include Plex itself (runs separately on the NAS; data under `/volume1/plex/media/config/Library`).
 
 ---
 
-## 2. Planned Features
+## 2. Phase 2 / v2 Roadmap
 
-### Feature A: Custom Domain & Internet Access
+### 2.1 External Access via Tailscale Funnel
+- **Goal:** Reach MediaBox securely over HTTPS from outside the LAN with `$0/yr` cost and no custom domain or port forwarding.
+- **Approach:** Tailscale `1.90.9` is already running on `your-nas` (`100.x.x.x`). Expose only `media-frontend`:
+  - `sudo tailscale funnel --bg http://127.0.0.1:3000` → `https://your-nas.your-tailnet.ts.net`
+- **Security rules:**
+  - Do **not** enable Funnel until **2.2 (Plex Auth)** is implemented and verified on LAN.
+  - **Never** expose `gluetun:8000`, `qbittorrent:8080`, `sabnzbd:8090`, `radarr:7878`, `sonarr:8989`, `prowlarr:9696`, `byparr:8191`, or `media-backend:3001`.
+  - Forward `X-Forwarded-Proto`, `X-Forwarded-For`, and `Host` headers in `frontend/nginx.conf`.
+  - Set `COOKIE_SECURE=true` once HTTPS Funnel is active.
+- *(Future upgrade option: swap Funnel for a cheap domain + free Cloudflare Tunnel if a cleaner URL is ever wanted.)*
 
-**Goal:** Reach MediaBox (and optionally Seerr / Audiobookshelf) securely from outside the LAN via a custom domain (e.g., `media.<yourdomain>.com`) over HTTPS.
+### 2.2 Plex Login & Easy Allowlist Management
+- **Goal:** Gate MediaBox (frontend + all `/api/*` routes) so only explicitly allowlisted Plex accounts can access it, and make adding/removing users easy without editing `.env`.
+- **Auth Flow (Plex OAuth PIN Flow):**
+  1. User clicks **Sign in with Plex**.
+  2. Backend creates a PIN via `POST https://plex.tv/api/v2/pins` (`strong=true`, `X-Plex-Product`, `X-Plex-Client-Identifier`).
+  3. Frontend opens/redirects to `https://app.plex.tv/auth#?clientID=...&code=...&context[device][product]=MediaBox`.
+  4. Backend polls `GET https://plex.tv/api/v2/pins/{id}` until `authToken` is returned.
+  5. Backend fetches user profile from `GET https://plex.tv/api/v2/user`.
+  6. **Allowlist check:** Verify user against SQLite `allowed_users` table (seeded on first boot from `PLEX_ALLOWED_USERS` / `PLEX_ADMIN_USERS` in `.env` so the owner can never get locked out).
+  7. Issue **HttpOnly, SameSite=Lax, Secure (HTTPS)** session cookie backed by SQLite `sessions` table.
+  8. Non-allowlisted accounts receive `403 Forbidden`.
+- **Admin Allowlist UI:**
+  - In-app **Users / Access** panel (admin only) to add, toggle, remove, and set role (`admin` / `user`) for Plex accounts by username or email.
+  - Revoking a user immediately invalidates their active session(s).
+- **Route protection:**
+  - Public: `GET /api/health`, `/api/auth/*`.
+  - Internal/secret-protected: `POST /api/webhook` (`WEBHOOK_SECRET`).
+  - Authenticated (`requireAuth`): all other `/api/*` routes.
+  - Admin-only (`requireAdmin`): VPN connect/disconnect, magnet drop, user allowlist management, deleting notes.
+- **New env vars (document in `.env.example`):**
+  - `SESSION_SECRET`, `PLEX_CLIENT_IDENTIFIER`, `PLEX_ALLOWED_USERS` (seed), `PLEX_ADMIN_USERS` (seed), `COOKIE_SECURE`, `WEBHOOK_SECRET`
 
-**Recommended Approach:**
-- **Option 1 (Preferred — Zero open ports):** `cloudflared` (Cloudflare Tunnel) container inside `docker-compose.yml`.
-  - No router port forwarding, no DDNS needed, automatic TLS, hides home IP.
-  - Routes `media.<domain>` → `http://media-frontend:80`.
-- **Option 2 (Self-hosted reverse proxy):** `caddy` or Nginx Proxy Manager on ports `80/443` with automatic Let's Encrypt TLS + DDNS.
+### 2.3 "Already in Plex" Indicator
+- **Goal:** Show clearly in Search / Discover / Recommendations when a movie or TV show already exists in Plex (or is already requested/downloading).
+- **Data source:** Check Plex library API (by TMDB/TVDB GUID) and/or Radarr/Sonarr `hasFile` status with short caching.
+- **UI states:** `Available on Plex` (with open-in-Plex link), `Downloading`, `Requested`, or `Request`.
 
-**Requirements:**
-- Only expose `media-frontend` (and optionally `seerr` / `audiobookshelf` on separate subdomains if desired).
-- **Never** expose `gluetun:8000`, `qbittorrent:8080`, `sabnzbd:8090`, `radarr:7878`, `sonarr:8989`, `prowlarr:9696`, `byparr:8191`, or `media-backend:3001` directly.
-- Set proper proxy headers (`X-Forwarded-Proto`, `X-Forwarded-For`, `Host`) in `frontend/nginx.conf` so cookies and rate limits work behind the proxy.
-- Remove reliance on hardcoded LAN IP (`VITE_NAS_HOST`) for any public-facing links or API calls; use relative `/api/...` paths.
-- Keep `media-backend` reachable on the internal Docker network only once public access is enabled (or bind host port `3001` to `127.0.0.1` / LAN only).
-- **Blocking prerequisite:** Do not publish MediaBox to the internet until **Feature B (Plex Auth)** is implemented and verified.
+### 2.4 Accurate Request Status & Request Attribution
+- **Fix stuck `'queued'` status:** Persist Radarr/Sonarr/Plex webhook events and update `downloads.status` (`queued` → `downloading` → `done` / `failed`, plus `finished_at`).
+- **Request attribution:** Add `requested_by_user_id` / `requested_by_name` columns to `downloads` (and `feature_requests`) once Plex login is active. Show requester name in status/history lists.
 
-**Open Decisions:**
-- [ ] Domain name and DNS provider (Cloudflare?)
-- [ ] Tunnel (`cloudflared`) vs. port-forwarded reverse proxy (Caddy/NPM)
-- [ ] Which other services (if any) need public subdomains (`seerr`, `audiobookshelf`)
+### 2.5 Push Alerts (with Open-in-Plex Deep Link)
+- **Triggers:**
+  1. Request received (title + who requested it).
+  2. Media indexed/consumed by Plex — **includes a deep link that opens the item directly in the Plex mobile app** (e.g. `https://app.plex.tv/desktop/#!/server/<machineId>/details?key=%2Flibrary%2Fmetadata%2F<ratingKey>` or `plex://` / universal link).
+  3. New note submitted in `feature_requests`.
+- **Open decision:** Choose notification transport (`ntfy`, Discord webhook, Pushover, or email).
 
----
+### 2.6 UI Revamp & Mobile-First Design
+- Redesign layout for clean, fast browsing on both desktop and phone (responsive grid, bottom navigation bar on mobile, clearer status badges, cleaner dark theme).
+- Keep the existing core workflows her wife already likes (Discover, Search, Status, Notes/Requests) without the clutter of Seerr.
 
-### Feature B: Access Control via Specific Plex Accounts
+### 2.7 Installable Phone App (PWA)
+- Add `manifest.json`, proper app icons (`192x192`, `512x512`, Apple touch icon), theme color, and a lightweight service worker so MediaBox can be pinned to iOS/Android home screens and open standalone like a native app.
 
-**Goal:** Gate access to MediaBox (both frontend UI and backend API) so only explicitly allowlisted Plex accounts can sign in and use it.
-
-**Authentication Flow (Plex OAuth PIN Flow):**
-1. User clicks **Sign in with Plex** in the frontend.
-2. Backend creates a PIN via `POST https://plex.tv/api/v2/pins` (`strong=true`, `X-Plex-Product`, `X-Plex-Client-Identifier`).
-3. Frontend redirects/opens `https://app.plex.tv/auth#?clientID=...&code=...&context[device][product]=MediaBox`.
-4. Backend polls `GET https://plex.tv/api/v2/pins/{id}` until `authToken` is returned.
-5. Backend fetches the Plex user profile via `GET https://plex.tv/api/v2/user` using `X-Plex-Token`.
-6. **Allowlist check:** Verify `user.id`, `user.uuid`, `user.email`, or `user.username` matches `PLEX_ALLOWED_USERS` (comma-separated list in `.env`) — optionally also checking that the user has access to the owner's Plex server (`PLEX_SERVER_MACHINE_ID`).
-7. If allowed, backend issues an **HttpOnly, Secure (in HTTPS), SameSite=Lax** signed session cookie (or server-side session stored in SQLite `sessions` table) and records the user in a `users` table.
-8. If not allowed, return `403 Forbidden` and do not issue a session.
-
-**Authorization & Roles:**
-- `admin` (e.g., owner Plex account from `PLEX_ADMIN_USERS`): full access including VPN toggle (`POST /api/vpn/*`), magnet drop (`POST /api/torrent/add`), feature request deletion, and future cleanup settings/trigger.
-- `user` (allowlisted non-admin Plex accounts): browse/discover/search, view own/shared status, queue movie/TV requests (optional configurable permission), submit feature requests.
-- Public (unauthenticated) routes: `GET /api/health` and `/api/auth/*` only.
-- Webhook route (`POST /api/webhook`): keep unauthenticated to browsers **only** on the internal Docker network or protect with a shared secret header/query token (`WEBHOOK_SECRET`).
-- All other `/api/*` routes must require a valid session middleware (`requireAuth`).
-
-**New Environment Variables (add to `.env.example`):**
-- `SESSION_SECRET=` (random 32+ byte hex string)
-- `PLEX_CLIENT_IDENTIFIER=` (stable UUID for MediaBox)
-- `PLEX_ALLOWED_USERS=` (comma-separated Plex usernames, emails, or numeric IDs)
-- `PLEX_ADMIN_USERS=` (comma-separated subset with admin rights)
-- `WEBHOOK_SECRET=` (optional shared secret for Radarr/Sonarr webhooks)
-- `COOKIE_SECURE=true` (allow `false` for local HTTP testing only)
-
-**Acceptance Criteria:**
-- Unauthenticated requests to `/api/download`, `/api/vpn/*`, `/api/torrent/add`, `/api/status`, `/api/requests`, etc. return `401`.
-- Valid Plex login from a **non-allowlisted** account returns `403`.
-- Valid Plex login from an **allowlisted** account grants access and persists across page reloads.
-- Logout clears the server-side session and cookie.
-- Session revocation works immediately if a user is removed from `PLEX_ALLOWED_USERS` (re-check allowlist on session load or restart).
-
-**Open Decisions:**
-- [ ] Should non-admin allowlisted users be able to trigger downloads directly or just see/request?
-- [ ] Should `user` vs `admin` role split apply from day 1 (recommended: yes — hide VPN killswitch/magnet drop from non-admins)?
+### 2.8 Free Disk Space Bar
+- Read-only endpoint (e.g., `GET /api/system/storage` via `statfs` or Radarr/Sonarr `/api/v3/diskspace`) reporting total / used / free space on `/volume1/plex`.
+- Simple visual bar in MediaBox UI (e.g., "14.0 TB free") so it's easy to see when to add the 4th 16 TB drive.
 
 ---
 
-### Feature C: Automated Cleanup of Old Content
+## 3. Phase 3 / v3 Roadmap (Future)
 
-**Goal:** Automatically reclaim disk space on `/volume1/plex` by identifying and removing stale/watched movies and TV shows according to configurable rules.
+### 3.1 Automated Old-Content Cleanup (Maintainerr)
+Deferred because current storage has ~14 TB free plus an empty bay for another 16 TB RAID 5 drive.
 
-**Recommended Approach (compare before building):**
-- **Option 1 (Turnkey tool):** Add **Maintainerr** to `docker-compose.yml`. Connects directly to Plex, Tautulli (optional), Radarr, Sonarr, and Seerr; supports rule builders, grace periods, collections ("Leaving Soon"), and dry-run.
-- **Option 2 (Custom in MediaBox):** Add a cleanup module + scheduled job inside `media-backend` (or a small companion script) using Radarr/Sonarr APIs + Plex watch history.
-
-**Required Safety Rules (either approach):**
-- **Dry-run mode ON by default** — log/preview what *would* be deleted for at least one cycle before enabling real deletes.
-- **Allowlist / protection tags** — e.g., Radarr/Sonarr tag `keep` (or Plex label) exempts favorites permanently.
-- **Grace period** — e.g., mark/notify X days before deleting (optional Plex "Leaving Soon" collection).
-- **Clear criteria** — e.g., movies older than N days AND unwatched (or watched > N days ago by everyone); TV shows/seasons only when ended/unmonitored or all episodes watched > N days ago.
-- **Delete via Radarr/Sonarr APIs**, not raw `rm` on `/volume1/plex/media`, so arr databases and monitoring stay consistent (and unmonitor deleted items so they aren't immediately re-downloaded).
-- **Audit log** — persist every candidate/deletion decision (SQLite `cleanup_log` table if custom, or Maintainerr logs).
-
-**Open Decisions:**
-- [ ] Prefer **Maintainerr** container vs. custom logic inside `media-backend`?
-- [ ] Retention policy (e.g., watched > 60 days, unwatched > 180 days, disk-space threshold trigger)?
-- [ ] Want a "Leaving Soon" Plex collection or MediaBox warning banner before deletion?
+- **Preferred approach:** Add **Maintainerr** to `docker-compose.yml` (connects to Plex, Radarr, Sonarr, Seerr; optionally Tautulli).
+- **Safety defaults when adopted:**
+  - Dry-run / "add to collection only" mode ON first — never auto-delete immediately on install.
+  - Protect favorites with a `keep` tag/label in Radarr/Sonarr or Plex.
+  - Grace period with a **"Leaving Soon"** Plex collection so items can be rescued before deletion.
+  - Delete via Radarr/Sonarr APIs (unmonitoring deleted items) rather than raw `rm` on `/volume1/plex/media`.
 
 ---
 
-## 3. Recommended Implementation Order
-
-1. **Feature B (Plex Auth)** — implement and test on LAN first (`COOKIE_SECURE=false`).
-2. **Feature A (Custom Domain / HTTPS)** — add `cloudflared` (or reverse proxy), enable `COOKIE_SECURE=true`, tighten exposed ports.
-3. **Feature C (Auto-Delete)** — deploy in dry-run mode first, verify candidate list, then enable scheduled cleanup.
+## 4. Suggested v2 Build Order
+1. **Plex Auth + SQLite allowlist (admin UI)** — test on LAN (`COOKIE_SECURE=false`).
+2. **Tailscale Funnel** — enable HTTPS, set `COOKIE_SECURE=true`, lock down ports.
+3. **Status fix + Request attribution + Already-in-Plex badge + Free disk space bar**.
+4. **Push alerts** (request received, ready in Plex w/ mobile link, notes).
+5. **UI revamp (mobile-first) + PWA home screen install**.

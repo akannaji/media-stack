@@ -133,7 +133,7 @@ export default function App() {
                 </svg>
               </div>
               <div>
-                <h1 style={titleStyle}>Claude, Help Me Steal That</h1>
+                <h1 style={titleStyle}>Gemini, Help Me Steal That</h1>
                 <p style={subtitleStyle}>Search · Request · Download</p>
               </div>
             </div>
