@@ -1,245 +1,121 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { apiFetch, upgradePoster } from '../api.js';
 
-const TYPE_LABELS = {
-  movie: { label: 'Movie',   color: '#7B61FF' },
-  tv:    { label: 'TV Show', color: '#00E5FF' },
-};
+function statusChip(status) {
+  if (status === 'plex') return <span className="status-chip chip-plex">On Plex</span>;
+  if (status === 'downloading') return <span className="status-chip chip-downloading">Downloading</span>;
+  if (status === 'requested') return <span className="status-chip chip-requested">Requested</span>;
+  return <span className="status-chip chip-requested">Request</span>;
+}
 
-export function SearchBar({ onSelect }) {
-  const [query,   setQuery]   = useState('');
+export function SearchBar({ getItemStatus, onSelectItem }) {
+  const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
+  const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [open,    setOpen]    = useState(false);
-  const [focused, setFocused] = useState(-1);
+  const wrapRef = useRef(null);
+  const timerRef = useRef(null);
 
-  const debounceRef = useRef(null);
-  const abortRef    = useRef(null);
-  const inputRef    = useRef(null);
-  const listRef     = useRef(null);
-
-  const search = useCallback(async (q) => {
-    if (q.length < 2) { setResults([]); setOpen(false); return; }
-    if (abortRef.current) abortRef.current.abort();
-    abortRef.current = new AbortController();
-    setLoading(true);
-    try {
-      const res  = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: abortRef.current.signal });
-      const data = await res.json();
-      setResults(data);
-      setOpen(data.length > 0);
-      setFocused(-1);
-    } catch (err) {
-      if (err.name !== 'AbortError') { /* ignore */ }
-    } finally { setLoading(false); }
+  useEffect(() => {
+    function handleClick(e) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener('click', handleClick);
+    return () => document.removeEventListener('click', handleClick);
   }, []);
 
   useEffect(() => {
-    clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => search(query), 300);
-    return () => clearTimeout(debounceRef.current);
-  }, [query, search]);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      setResults([]);
+      setOpen(false);
+      setLoading(false);
+      return;
+    }
 
-  function handleKeyDown(e) {
-    if (!open) return;
-    if (e.key === 'ArrowDown') { e.preventDefault(); setFocused(f => Math.min(f + 1, results.length - 1)); }
-    if (e.key === 'ArrowUp')   { e.preventDefault(); setFocused(f => Math.max(f - 1, 0)); }
-    if (e.key === 'Enter' && focused >= 0) { pick(results[focused]); }
-    if (e.key === 'Escape') { setOpen(false); }
-  }
+    setLoading(true);
+    setOpen(true);
+    timerRef.current = setTimeout(async () => {
+      try {
+        const data = await apiFetch(`/api/search?q=${encodeURIComponent(trimmed)}`);
+        setResults(Array.isArray(data) ? data.slice(0, 8) : []);
+      } catch {
+        setResults([]);
+      } finally {
+        setLoading(false);
+      }
+    }, 260);
 
-  function pick(item) {
-    onSelect(item);
-    setQuery('');
-    setResults([]);
-    setOpen(false);
-  }
+    return () => clearTimeout(timerRef.current);
+  }, [query]);
 
   return (
-    <div style={{ position: 'relative', width: '100%' }}>
-      <div style={wrapStyle}>
-        <SearchIcon />
-        <input
-          ref={inputRef}
-          value={query}
-          onChange={e => setQuery(e.target.value)}
-          onKeyDown={handleKeyDown}
-          onFocus={() => results.length && setOpen(true)}
-          onBlur={() => setTimeout(() => setOpen(false), 150)}
-          placeholder="Search movies and TV shows…"
-          style={inputStyle}
-          aria-label="Search for media"
-          aria-autocomplete="list"
-          aria-expanded={open}
-          autoComplete="off"
-        />
-        {loading && <Spinner />}
-      </div>
+    <div className="search-hero-wrap" ref={wrapRef}>
+      <svg
+        className="search-hero-icon"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        aria-hidden="true"
+      >
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </svg>
+
+      <input
+        className="search-hero-input"
+        type="search"
+        autoComplete="off"
+        placeholder="Search any movie or TV show..."
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onFocus={() => {
+          if (query.trim().length >= 2) setOpen(true);
+        }}
+      />
 
       {open && (
-        <ul ref={listRef} style={dropStyle} role="listbox">
-          {results.map((r, i) => {
-            const typeInfo = TYPE_LABELS[r.type] || TYPE_LABELS.movie;
-            return (
-              <li
-                key={r.id}
-                role="option"
-                aria-selected={i === focused}
-                style={{
-                  ...itemStyle,
-                  background: i === focused ? 'rgba(123,97,255,0.1)' : 'transparent',
-                  borderLeft: i === focused ? '2px solid var(--violet)' : '2px solid transparent',
-                }}
-                onMouseDown={() => pick(r)}
-                onMouseEnter={() => setFocused(i)}
-              >
-                {r.poster
-                  ? <img src={r.poster} alt="" style={posterStyle} />
-                  : <div style={{ ...posterStyle, background: 'var(--surface2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>🎬</div>
-                }
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '14px', color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {r.title}
-                    </span>
-                    {r.year && <span style={{ color: 'var(--muted)', fontSize: '12px', flexShrink: 0 }}>{r.year}</span>}
+        <div className="search-dropdown" role="listbox">
+          {loading ? (
+            <div className="search-ac-empty">Searching TMDB...</div>
+          ) : results.length === 0 ? (
+            <div className="search-ac-empty">No matches for &ldquo;{query.trim()}&rdquo;.</div>
+          ) : (
+            results.map((item) => {
+              const st = getItemStatus(item);
+              const poster = upgradePoster(item.poster);
+              return (
+                <button
+                  key={item.id}
+                  className="search-ac-row"
+                  onClick={() => {
+                    setOpen(false);
+                    onSelectItem(item);
+                  }}
+                >
+                  {poster ? (
+                    <img className="search-ac-thumb" src={poster} alt="" />
+                  ) : (
+                    <div className="search-ac-thumb" />
+                  )}
+                  <div className="row-body">
+                    <div className="row-title">{item.title}</div>
+                    <div className="row-meta">
+                      {item.type === 'tv' ? 'TV show' : 'Movie'}
+                      {item.year ? ` · ${item.year}` : ''}
+                    </div>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
-                    <TypeBadge type={r.type} />
-                    {r.author && <span style={{ fontSize: '12px', color: 'var(--muted)' }}>{r.author}</span>}
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                  <div className="row-side">{statusChip(st)}</div>
+                </button>
+              );
+            })
+          )}
+        </div>
       )}
     </div>
-  );
-}
-
-function TypeBadge({ type }) {
-  const info = TYPE_LABELS[type] || TYPE_LABELS.movie;
-  return (
-    <span style={{
-      fontSize:      '10px',
-      fontWeight:     700,
-      letterSpacing: '0.08em',
-      textTransform: 'uppercase',
-      color:          info.color,
-      background:     info.color + '18',
-      borderRadius:   4,
-      padding:       '2px 7px',
-      border:        `1px solid ${info.color}30`,
-    }}>
-      {info.label}
-    </span>
-  );
-}
-
-export function TypeSelector({ value, onChange }) {
-  return (
-    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-      {Object.entries(TYPE_LABELS).map(([key, t]) => (
-        <button
-          key={key}
-          onClick={() => onChange(key)}
-          style={{
-            padding:       '4px 14px',
-            borderRadius:   20,
-            border:        `1px solid ${value === key ? t.color : 'var(--border)'}`,
-            background:     value === key ? t.color + '18' : 'transparent',
-            color:          value === key ? t.color : 'var(--muted)',
-            fontFamily:    'var(--font-display)',
-            fontSize:      '12px',
-            fontWeight:     700,
-            cursor:        'pointer',
-            transition:    'all 0.15s',
-            letterSpacing: '0.04em',
-            boxShadow:      value === key ? `0 0 12px ${t.color}30` : 'none',
-          }}
-        >
-          {t.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-const wrapStyle = {
-  display:        'flex',
-  alignItems:     'center',
-  background:     'var(--surface)',
-  border:         '1px solid var(--border)',
-  borderRadius:    14,
-  padding:        '0 18px',
-  gap:             12,
-  transition:     'border-color 0.2s, box-shadow 0.2s',
-  backdropFilter: 'blur(12px)',
-};
-
-const inputStyle = {
-  flex:       1,
-  background: 'transparent',
-  border:     'none',
-  outline:    'none',
-  color:      'var(--text)',
-  fontFamily: 'var(--font-body)',
-  fontSize:   '16px',
-  fontWeight:  400,
-  padding:    '16px 0',
-};
-
-const dropStyle = {
-  position:    'absolute',
-  top:         'calc(100% + 8px)',
-  left:         0,
-  right:        0,
-  background:  'rgba(10, 10, 24, 0.95)',
-  border:      '1px solid rgba(123,97,255,0.2)',
-  borderRadius: 14,
-  overflow:    'hidden',
-  zIndex:       200,
-  maxHeight:   '400px',
-  overflowY:   'auto',
-  listStyle:   'none',
-  backdropFilter: 'blur(20px)',
-  boxShadow:   '0 20px 60px rgba(0,0,0,0.7), 0 0 0 1px rgba(123,97,255,0.05)',
-};
-
-const itemStyle = {
-  display:    'flex',
-  alignItems: 'center',
-  gap:        12,
-  padding:    '10px 14px',
-  cursor:     'pointer',
-  transition: 'background 0.1s, border-left 0.1s',
-};
-
-const posterStyle = {
-  width:        42,
-  height:       60,
-  objectFit:   'cover',
-  borderRadius:  6,
-  flexShrink:   0,
-};
-
-function SearchIcon() {
-  return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2" strokeLinecap="round">
-      <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
-    </svg>
-  );
-}
-
-function Spinner() {
-  return (
-    <div style={{
-      width: 16, height: 16,
-      border: '2px solid rgba(123,97,255,0.2)',
-      borderTopColor: 'var(--violet)',
-      borderRadius: '50%',
-      animation: 'spin 0.6s linear infinite',
-      flexShrink: 0,
-    }} />
   );
 }

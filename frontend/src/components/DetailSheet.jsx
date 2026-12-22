@@ -1,0 +1,141 @@
+import { useEffect, useState } from 'react';
+import { apiFetch, upgradePoster, upgradeBackdrop } from '../api.js';
+
+export function DetailSheet({ item, status, meta, onClose, onRequest, onGoQueue }) {
+  const [submitting, setSubmitting] = useState(false);
+  const [collection, setCollection] = useState(null);
+  const [monitorCollection, setMonitorCollection] = useState(false);
+
+  useEffect(() => {
+    function onKey(e) {
+      if (e.key === 'Escape') onClose();
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  useEffect(() => {
+    setCollection(null);
+    setMonitorCollection(false);
+    if (item?.type === 'movie' && item.sourceId && status === 'none') {
+      apiFetch(`/api/collection?tmdbId=${item.sourceId}`)
+        .then((res) => {
+          if (res?.collection) setCollection(res.collection);
+        })
+        .catch(() => {});
+    }
+  }, [item, status]);
+
+  if (!item) return null;
+
+  const poster = upgradePoster(item.poster);
+  const backdrop = upgradeBackdrop(item.backdrop) || poster;
+  const nasHost = import.meta.env.VITE_NAS_HOST || '192.168.1.100';
+  const plexUrl = `http://${nasHost}:32400/web`;
+
+  async function handleRequest() {
+    setSubmitting(true);
+    try {
+      await onRequest(item, monitorCollection);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  let statusNote = null;
+  if (status === 'plex') {
+    statusNote = meta?.requestedBy
+      ? `Ready on Plex · Requested by ${meta.requestedBy}`
+      : 'Ready on Plex.';
+  } else if (status === 'downloading') {
+    statusNote = meta?.requestedBy
+      ? `Downloading now · Requested by ${meta.requestedBy}`
+      : 'Downloading now.';
+  } else if (status === 'requested') {
+    statusNote = meta?.requestedBy
+      ? `Queued for download · Requested by ${meta.requestedBy}`
+      : 'Queued for download.';
+  }
+
+  return (
+    <div
+      className="modal-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="modal-sheet" role="dialog" aria-modal="true" aria-label={item.title}>
+        <div className="sheet-handle" />
+        <button className="sheet-close" aria-label="Close" onClick={onClose}>
+          &times;
+        </button>
+
+        <div className="sheet-hero">
+          {backdrop && <img src={backdrop} alt="" />}
+        </div>
+
+        <div className="sheet-body">
+          <div className="sheet-header">
+            {poster ? (
+              <img className="sheet-poster" src={poster} alt={item.title} />
+            ) : (
+              <div className="sheet-poster" />
+            )}
+            <div>
+              <h2 className="sheet-title">{item.title}</h2>
+              <div className="sheet-meta">
+                {item.type === 'tv' ? 'TV show' : 'Movie'}
+                {item.year ? ` · ${item.year}` : ''}
+                {item.rating ? ` · ★ ${item.rating}` : ''}
+              </div>
+            </div>
+          </div>
+
+          {item.overview && <p className="sheet-desc">{item.overview}</p>}
+
+          {statusNote && <div className="sheet-note">{statusNote}</div>}
+
+          {status === 'none' && collection && collection.movieCount > 1 && (
+            <label className="sheet-toggle">
+              <input
+                type="checkbox"
+                checked={monitorCollection}
+                onChange={(e) => setMonitorCollection(e.target.checked)}
+              />
+              <span>
+                Request whole collection: <strong>{collection.name}</strong> ({collection.movieCount} movies)
+              </span>
+            </label>
+          )}
+
+          <div className="sheet-actions">
+            {status === 'plex' ? (
+              <a className="btn btn-plex" href={plexUrl} target="_blank" rel="noreferrer">
+                Open in Plex
+              </a>
+            ) : status === 'downloading' || status === 'requested' ? (
+              <button
+                className="btn btn-secondary"
+                onClick={() => {
+                  onClose();
+                  onGoQueue();
+                }}
+              >
+                View in Queue
+              </button>
+            ) : (
+              <button className="btn btn-primary" onClick={handleRequest} disabled={submitting}>
+                {submitting
+                  ? 'Requesting...'
+                  : `Request ${item.type === 'tv' ? 'show' : 'movie'}`}
+              </button>
+            )}
+            <button className="btn btn-secondary" onClick={onClose}>
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
