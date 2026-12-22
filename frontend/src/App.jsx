@@ -300,6 +300,7 @@ export default function App() {
           <QueueView
             active={active}
             history={history}
+            getItemStatus={getItemStatus}
             onSelectHistoryItem={setSelectedItem}
           />
         )}

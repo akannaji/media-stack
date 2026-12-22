@@ -7,7 +7,7 @@ function statusChip(status) {
   return <span className="status-chip chip-requested">Requested</span>;
 }
 
-export function QueueView({ active, history, onSelectHistoryItem }) {
+export function QueueView({ active, history, getItemStatus, onSelectHistoryItem }) {
   return (
     <section>
       <div className="section-head">
@@ -50,23 +50,23 @@ export function QueueView({ active, history, onSelectHistoryItem }) {
           history.map((row) => {
             const poster = upgradePoster(row.metadata?.poster);
             const requester = row.requested_by_name ? `Requested by ${row.requested_by_name} · ` : '';
+            const rowItem = {
+              id: `tmdb-${row.tmdb_id || row.id}`,
+              sourceId: row.tmdb_id,
+              title: row.title,
+              type: row.type,
+              year: row.metadata?.year || '',
+              overview: row.metadata?.overview || '',
+              poster: row.metadata?.poster || null,
+              requestedBy: row.requested_by_name || null,
+              dbStatus: row.status,
+            };
+            const liveStatus = getItemStatus ? getItemStatus(rowItem) : row.status;
             return (
               <button
                 key={row.id}
                 className="media-row"
-                onClick={() =>
-                  onSelectHistoryItem({
-                    id: `tmdb-${row.tmdb_id || row.id}`,
-                    sourceId: row.tmdb_id,
-                    title: row.title,
-                    type: row.type,
-                    year: row.metadata?.year || '',
-                    overview: row.metadata?.overview || '',
-                    poster: row.metadata?.poster || null,
-                    requestedBy: row.requested_by_name || null,
-                    dbStatus: row.status,
-                  })
-                }
+                onClick={() => onSelectHistoryItem(rowItem)}
               >
                 {poster ? (
                   <img className="row-thumb" src={poster} alt="" />
@@ -80,7 +80,7 @@ export function QueueView({ active, history, onSelectHistoryItem }) {
                     {formatDateShort(row.added_at)}
                   </div>
                 </div>
-                <div className="row-side">{statusChip(row.status)}</div>
+                <div className="row-side">{statusChip(liveStatus)}</div>
               </button>
             );
           })
