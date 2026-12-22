@@ -1,0 +1,148 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Media Stack — Docker Compose Template
+# Services: Gluetun (VPN), Byparr (Cloudflare bypass), Prowlarr (indexers),
+#           Radarr (movies), Sonarr (TV), qBittorrent (torrent client)
+#
+# BEFORE YOU START:
+#   1. Copy .env.example to .env and fill in your values
+#   2. Replace all paths under "volumes:" with your own directory structure
+#   3. Set PUID/PGID to match your host user (run: id <your-username>)
+#   4. Set TZ to your timezone (list: https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)
+#   5. Run: docker compose up -d
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── Gluetun ──────────────────────────────────────────────────────────────────
+  # VPN container — routes qBittorrent traffic through NordVPN via WireGuard.
+  # qBittorrent uses network_mode: "service:gluetun" so all torrent traffic
+  # is forced through the VPN. Built-in kill switch — if VPN drops, torrents stop.
+  gluetun:
+    image: qmcgaw/gluetun:latest
+    container_name: gluetun
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      - VPN_SERVICE_PROVIDER=nordvpn           # Change if using a different provider (e.g. mullvad, expressvpn)
+      - VPN_TYPE=wireguard                     # wireguard is faster than openvpn; change if your provider requires it
+      - WIREGUARD_PRIVATE_KEY=${NORDVPN_PRIVATE_KEY}  # Set in .env — generate from NordVPN account dashboard
+      - SERVER_COUNTRIES=United States         # Change to your preferred country
+      - HTTP_CONTROL_SERVER_AUTH_DEFAULT_ROLE={"auth":"none"}  # Allows unauthenticated access to Gluetun's control API on port 8000
+    ports:
+      - "8080:8080"   # qBittorrent Web UI (exposed through Gluetun's network)
+      - "6881:6881"   # qBittorrent torrent port (TCP)
+      - "6881:6881/udp" # qBittorrent torrent port (UDP)
+      - "8000:8000"   # Gluetun HTTP control API — used to check VPN status
+    restart: unless-stopped
+    volumes:
+      - /your/config/path/gluetun:/gluetun    # Replace with your config directory
+
+  # ── Byparr ───────────────────────────────────────────────────────────────────
+  # Drop-in replacement for FlareSolverr — bypasses Cloudflare protection on
+  # indexers like 1337x. Configure in Prowlarr: Settings → Indexers → FlareSolverr
+  # URL: http://byparr:8191
+  byparr:
+    image: ghcr.io/thephaseless/byparr:latest
+    container_name: byparr
+    restart: unless-stopped
+    environment:
+      - LOG_LEVEL=info   # Change to "debug" if you need to troubleshoot Cloudflare bypassing
+    ports:
+      - "8191:8191"
+
+  # ── Prowlarr ─────────────────────────────────────────────────────────────────
+  # Indexer manager — connects to torrent sites and syncs them to Radarr/Sonarr.
+  # After setup: Settings → Apps → add Radarr and Sonarr with their API keys.
+  # Then: Indexers → add your preferred torrent indexers.
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    environment:
+      - PUID=1000   # Replace with your user ID (run: id <username>)
+      - PGID=1000   # Replace with your group ID (run: id <username>)
+      - TZ=America/Chicago  # Replace with your timezone
+    volumes:
+      - /your/config/path/prowlarr:/config   # Replace with your config directory
+    ports:
+      - "9696:9696"
+    restart: unless-stopped
+    depends_on:
+      - byparr
+
+  # ── Radarr ───────────────────────────────────────────────────────────────────
+  # Movie manager — searches, downloads, and organises movies via qBittorrent.
+  # After setup: Settings → Media Management → Root Folders → /data/media/movies
+  # Settings → Download Clients → add qBittorrent (host: gluetun, port: 8080)
+  # IMPORTANT: both /downloads and /movies must be under the same /data mount
+  # so Radarr can use hardlinks instead of copying files (instant imports).
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    environment:
+      - PUID=1000   # Replace with your user ID
+      - PGID=1000   # Replace with your group ID
+      - TZ=America/Chicago  # Replace with your timezone
+    volumes:
+      - /your/config/path/radarr:/config   # Replace with your config directory
+      - /your/media/path:/data             # Replace — must be the parent of both movies/ and downloads/
+    ports:
+      - "7878:7878"
+    restart: unless-stopped
+
+  # ── Sonarr ───────────────────────────────────────────────────────────────────
+  # TV show manager — searches, downloads, and organises TV shows via qBittorrent.
+  # After setup: Settings → Media Management → Root Folders → /data/media/tv
+  # Settings → Download Clients → add qBittorrent (host: gluetun, port: 8080)
+  # Same hardlink requirement as Radarr — mount the same /data parent.
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    environment:
+      - PUID=1000   # Replace with your user ID
+      - PGID=1000   # Replace with your group ID
+      - TZ=America/Chicago  # Replace with your timezone
+    volumes:
+      - /your/config/path/sonarr:/config   # Replace with your config directory
+      - /your/media/path:/data             # Replace — must match Radarr's /data mount
+    ports:
+      - "8989:8989"
+    restart: unless-stopped
+
+  # ── qBittorrent ──────────────────────────────────────────────────────────────
+  # Torrent client — all traffic routed through Gluetun (VPN).
+  # Web UI accessible at http://<host>:8080 (default login: admin / adminadmin)
+  # Change the password immediately after first login.
+  # In Radarr/Sonarr download client settings use host: gluetun (not localhost).
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    network_mode: "service:gluetun"   # Routes ALL traffic through the VPN — do not change
+    environment:
+      - PUID=1000   # Replace with your user ID
+      - PGID=1000   # Replace with your group ID
+      - TZ=America/Chicago  # Replace with your timezone
+      - WEBUI_PORT=8080
+    volumes:
+      - /your/config/path/qbittorrent:/config   # Replace with your config directory
+      - /your/media/path/downloads:/downloads   # Replace — must be under the same parent as movies/ and tv/
+      - /your/media/path/movies:/movies         # Replace with your movies directory
+      - /your/media/path/tv:/tv                 # Replace with your TV directory
+    restart: unless-stopped
+    depends_on:
+      - gluetun
+
+# ─────────────────────────────────────────────────────────────────────────────
+# DIRECTORY STRUCTURE EXAMPLE
+# Your /data (or equivalent) mount should look like this:
+#
+#   /your/media/path/
+#   ├── downloads/       ← qBittorrent saves here
+#   ├── movies/          ← Radarr imports here
+#   └── tv/              ← Sonarr imports here
+#
+# The key is that downloads/ and movies/ and tv/ are all under the SAME
+# parent directory, mounted as /data in Radarr and Sonarr. This enables
+# hardlinks — Radarr/Sonarr "move" files instantly without copying them.
+# ─────────────────────────────────────────────────────────────────────────────
