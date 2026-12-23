@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { getDb } from '../db.js';
+import { requireAdmin } from '../middleware/auth.js';
+import { sendPushToAll } from '../push.js';
 
 export const requestsRouter = Router();
 
@@ -9,7 +11,21 @@ requestsRouter.post('/', (req, res) => {
     return res.status(400).json({ error: 'Message required' });
   }
   const db = getDb();
-  const result = db.prepare('INSERT INTO feature_requests (message) VALUES (?)').run(message.trim());
+  const result = db.prepare(
+    'INSERT INTO feature_requests (message, created_by_user_id, created_by_name) VALUES (?, ?, ?)'
+  ).run(
+    message.trim(),
+    req.user?.id || null,
+    req.user?.displayName || req.user?.username || null
+  );
+  const who = req.user?.displayName || req.user?.username || 'Someone';
+  sendPushToAll({
+    title: `Note from ${who}`,
+    body: message.trim().slice(0, 140),
+    url: '/',
+    tag: `note-${result.lastInsertRowid}`,
+  }).catch(() => {});
+
   res.json({ ok: true, id: result.lastInsertRowid });
 });
 
@@ -19,7 +35,7 @@ requestsRouter.get('/', (req, res) => {
   res.json(rows);
 });
 
-requestsRouter.delete('/:id', (req, res) => {
+requestsRouter.delete('/:id', requireAdmin, (req, res) => {
   const db = getDb();
   db.prepare('DELETE FROM feature_requests WHERE id = ?').run(req.params.id);
   res.json({ ok: true });
