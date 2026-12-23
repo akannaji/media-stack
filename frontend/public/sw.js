@@ -1,6 +1,6 @@
-// Gemini Cinema service worker: PWA install + native Web Push notifications.
+// Gemini Cinema service worker: PWA install, immutable asset cache, and Web Push.
 // Never caches /api/* requests so auth, queue, and VPN status stay live.
-const CACHE_NAME = 'gemini-cinema-v3';
+const CACHE_NAME = 'gemini-cinema-v4';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -16,12 +16,32 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
-  if (url.pathname.startsWith('/api/') || event.request.method !== 'GET') {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
+
+  // Cache-first for immutable Vite-hashed bundles (/assets/*) — avoids Funnel RTT on repeat loads
+  if (url.pathname.startsWith('/assets/')) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(req).then((cached) => {
+          if (cached) return cached;
+          return fetch(req).then((resp) => {
+            if (resp && resp.ok) cache.put(req, resp.clone());
+            return resp;
+          });
+        })
+      )
+    );
     return;
   }
+
+  // Network-first for HTML, manifest, icons, and everything else
   event.respondWith(
-    fetch(event.request).catch(() => caches.match(event.request))
+    fetch(req).catch(() => caches.match(req))
   );
 });
 

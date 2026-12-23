@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import fetch from 'node-fetch';
+import { singleFlight } from '../utils/cache.js';
 
 export const searchRouter = Router();
 
@@ -25,29 +25,33 @@ searchRouter.get('/', async (req, res) => {
   const { q, type } = req.query;
   if (!q || q.length < 2) return res.json([]);
 
-  const cacheKey = `${q}|${type || 'all'}`;
+  const cacheKey = `${q.toLowerCase()}|${type || 'all'}`;
   const cached   = getCached(cacheKey);
   if (cached) return res.json(cached);
 
   const wantBooks = type === 'book' || type === 'audiobook';
 
   try {
-    const promises = [searchTmdb(q)];
-    if (wantBooks) promises.push(searchOpenLibrary(q));
+    const out = await singleFlight(`search:${cacheKey}`, async () => {
+      const promises = [searchTmdb(q)];
+      if (wantBooks) promises.push(searchOpenLibrary(q));
 
-    const settled = await Promise.allSettled(promises);
-    const results = settled.flatMap(r => r.status === 'fulfilled' ? r.value : []);
+      const settled = await Promise.allSettled(promises);
+      const results = settled.flatMap(r => r.status === 'fulfilled' ? r.value : []);
 
-    const ql = q.toLowerCase();
-    results.sort((a, b) => {
-      const aExact = a.title.toLowerCase() === ql ? 1 : 0;
-      const bExact = b.title.toLowerCase() === ql ? 1 : 0;
-      if (bExact !== aExact) return bExact - aExact;
-      return (b.popularity || 0) - (a.popularity || 0);
+      const ql = q.toLowerCase();
+      results.sort((a, b) => {
+        const aExact = a.title.toLowerCase() === ql ? 1 : 0;
+        const bExact = b.title.toLowerCase() === ql ? 1 : 0;
+        if (bExact !== aExact) return bExact - aExact;
+        return (b.popularity || 0) - (a.popularity || 0);
+      });
+
+      const sliced = results.slice(0, 15);
+      setCached(cacheKey, sliced);
+      return sliced;
     });
 
-    const out = results.slice(0, 15);
-    setCached(cacheKey, out);
     res.json(out);
   } catch (err) {
     console.error('Search error:', err);

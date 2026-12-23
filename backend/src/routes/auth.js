@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import fetch from 'node-fetch';
 import crypto from 'crypto';
 import { getDb } from '../db.js';
 import {
@@ -13,9 +12,14 @@ import {
   SESSION_COOKIE_NAME,
   requireAuth,
   requireAdmin,
+  invalidateAuthCache,
 } from '../middleware/auth.js';
+import { createRateLimiter } from '../middleware/rateLimit.js';
 
 export const authRouter = Router();
+
+const pinLimiter  = createRateLimiter({ windowMs: 60_000, max: 10, name: 'plex-pin' });
+const pollLimiter = createRateLimiter({ windowMs: 60_000, max: 60, name: 'plex-poll' });
 
 const PLEX_PRODUCT = 'Gemini Cinema';
 const CLIENT_ID = process.env.PLEX_CLIENT_IDENTIFIER || crypto.createHash('sha256').update('gemini-cinema-mediabox').digest('hex').slice(0, 32);
@@ -56,7 +60,7 @@ authRouter.get('/me', (req, res) => {
 });
 
 // POST /api/auth/plex/pin — start Plex OAuth PIN flow
-authRouter.post('/plex/pin', async (req, res) => {
+authRouter.post('/plex/pin', pinLimiter, async (req, res) => {
   try {
     const resp = await fetch('https://plex.tv/api/v2/pins?strong=true', {
       method: 'POST',
@@ -80,7 +84,7 @@ authRouter.post('/plex/pin', async (req, res) => {
 });
 
 // GET /api/auth/plex/poll/:pinId — poll PIN and create session if allowlisted
-authRouter.get('/plex/poll/:pinId', async (req, res) => {
+authRouter.get('/plex/poll/:pinId', pollLimiter, async (req, res) => {
   const { pinId } = req.params;
   try {
     const pinResp = await fetch(`https://plex.tv/api/v2/pins/${encodeURIComponent(pinId)}`, {
@@ -130,6 +134,7 @@ authRouter.get('/plex/poll/:pinId', async (req, res) => {
     );
 
     const { token, user } = createSession(plexUser, allowed.role);
+    invalidateAuthCache();
     setSessionCookie(res, token);
     res.json({ status: 'authenticated', user });
   } catch (err) {
@@ -143,6 +148,7 @@ authRouter.post('/logout', (req, res) => {
   const token = cookies[SESSION_COOKIE_NAME];
   if (token) {
     getDb().prepare('DELETE FROM sessions WHERE token = ?').run(token);
+    invalidateAuthCache(token);
   }
   clearSessionCookie(res);
   res.json({ ok: true });
@@ -177,6 +183,7 @@ authRouter.post('/users', requireAuth, requireAdmin, (req, res) => {
     `).run(identifier, displayName, role, req.user.username || req.user.displayName || 'admin');
 
     const row = getDb().prepare('SELECT * FROM allowed_users WHERE id = ?').get(info.lastInsertRowid);
+    invalidateAuthCache();
     res.status(201).json(row);
   } catch (err) {
     if (String(err.message).includes('UNIQUE')) {
@@ -205,6 +212,7 @@ authRouter.patch('/users/:id', requireAuth, requireAdmin, (req, res) => {
   if (!active && existing.plex_id) {
     db.prepare('DELETE FROM sessions WHERE plex_id = ?').run(existing.plex_id);
   }
+  invalidateAuthCache();
 
   res.json(db.prepare('SELECT * FROM allowed_users WHERE id = ?').get(id));
 });
@@ -225,5 +233,6 @@ authRouter.delete('/users/:id', requireAuth, requireAdmin, (req, res) => {
   if (existing.plex_id) {
     db.prepare('DELETE FROM sessions WHERE plex_id = ?').run(existing.plex_id);
   }
+  invalidateAuthCache();
   res.json({ ok: true });
 });

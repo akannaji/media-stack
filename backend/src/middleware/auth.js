@@ -3,6 +3,17 @@ import { getDb } from '../db.js';
 
 export const SESSION_COOKIE_NAME = 'gc_session';
 const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60; // 30 days
+const AUTH_CACHE_TTL_MS = 60_000;
+
+// In-memory cache for active sessions & allowlist (invalidated immediately on CRUD / logout)
+let allowlistCache = { rows: null, ts: 0 };
+const sessionCache = new Map();
+
+export function invalidateAuthCache(token = null) {
+  allowlistCache = { rows: null, ts: 0 };
+  if (token) sessionCache.delete(token);
+  else sessionCache.clear();
+}
 
 export function isAuthEnabled() {
   return process.env.AUTH_ENABLED !== 'false';
@@ -50,30 +61,37 @@ export function clearSessionCookie(res) {
   res.setHeader('Set-Cookie', parts.join('; '));
 }
 
+function getActiveAllowlist() {
+  const now = Date.now();
+  if (allowlistCache.rows && now - allowlistCache.ts < AUTH_CACHE_TTL_MS) {
+    return allowlistCache.rows;
+  }
+  const rows = getDb().prepare('SELECT * FROM allowed_users WHERE active = 1').all();
+  allowlistCache = { rows, ts: now };
+  return rows;
+}
+
 export function findAllowedUser(plexUser) {
-  const db = getDb();
   const candidates = [
-    plexUser?.id != null ? String(plexUser.id) : null,
-    plexUser?.username || null,
-    plexUser?.email || null,
+    plexUser?.id != null ? String(plexUser.id).toLowerCase() : null,
+    plexUser?.username ? plexUser.username.toLowerCase() : null,
+    plexUser?.email ? plexUser.email.toLowerCase() : null,
   ].filter(Boolean);
 
   if (!candidates.length) return null;
 
-  const stmt = db.prepare(`
-    SELECT * FROM allowed_users
-    WHERE active = 1 AND (
-      LOWER(identifier) = LOWER(?)
-      OR LOWER(username) = LOWER(?)
-      OR LOWER(email) = LOWER(?)
-      OR plex_id = ?
-    )
-    LIMIT 1
-  `);
+  const rows = getActiveAllowlist();
+  for (const row of rows) {
+    const rowVals = [
+      row.identifier?.toLowerCase(),
+      row.username?.toLowerCase(),
+      row.email?.toLowerCase(),
+      row.plex_id ? String(row.plex_id).toLowerCase() : null,
+    ].filter(Boolean);
 
-  for (const c of candidates) {
-    const row = stmt.get(c, c, c, c);
-    if (row) return row;
+    if (candidates.some((c) => rowVals.includes(c))) {
+      return row;
+    }
   }
   return null;
 }
@@ -81,7 +99,8 @@ export function findAllowedUser(plexUser) {
 export function createSession(plexUser, role) {
   const db = getDb();
   const token = crypto.randomBytes(32).toString('hex');
-  const expiresAt = new Date(Date.now() + SESSION_MAX_AGE_SECONDS * 1000)
+  const expiresMs = Date.now() + SESSION_MAX_AGE_SECONDS * 1000;
+  const expiresAt = new Date(expiresMs)
     .toISOString()
     .replace('T', ' ')
     .slice(0, 19);
@@ -102,17 +121,17 @@ export function createSession(plexUser, role) {
     expiresAt
   );
 
-  return {
-    token,
-    user: {
-      id: String(plexUser.id),
-      username: plexUser.username || null,
-      email: plexUser.email || null,
-      displayName,
-      avatar: plexUser.thumb || null,
-      role,
-    },
+  const user = {
+    id: String(plexUser.id),
+    username: plexUser.username || null,
+    email: plexUser.email || null,
+    displayName,
+    avatar: plexUser.thumb || null,
+    role,
   };
+
+  sessionCache.set(token, { user, expiresMs, ts: Date.now() });
+  return { token, user };
 }
 
 export function getActiveSession(req) {
@@ -120,13 +139,22 @@ export function getActiveSession(req) {
   const token = cookies[SESSION_COOKIE_NAME];
   if (!token) return null;
 
+  const now = Date.now();
+  const cached = sessionCache.get(token);
+  if (cached && now - cached.ts < AUTH_CACHE_TTL_MS && cached.expiresMs > now) {
+    return { token, user: cached.user };
+  }
+
   const db = getDb();
   const session = db.prepare(`
     SELECT * FROM sessions
-    WHERE token = ? AND datetime(expires_at) > datetime('now')
+    WHERE token = ? AND expires_at > datetime('now')
   `).get(token);
 
-  if (!session) return null;
+  if (!session) {
+    sessionCache.delete(token);
+    return null;
+  }
 
   // Re-check allowlist so revoking a user takes effect immediately
   const allowed = findAllowedUser({
@@ -137,20 +165,24 @@ export function getActiveSession(req) {
 
   if (!allowed) {
     db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+    sessionCache.delete(token);
     return { revoked: true };
   }
 
-  return {
-    token,
-    user: {
-      id: session.plex_id,
-      username: session.username,
-      email: session.email,
-      displayName: session.display_name || allowed.display_name || session.username,
-      avatar: session.avatar || allowed.avatar || null,
-      role: allowed.role || session.role,
-    },
+  const user = {
+    id: session.plex_id,
+    username: session.username,
+    email: session.email,
+    displayName: session.display_name || allowed.display_name || session.username,
+    avatar: session.avatar || allowed.avatar || null,
+    role: allowed.role || session.role,
   };
+
+  const expiresMs = Date.parse(session.expires_at.replace(' ', 'T') + 'Z') || (now + 3600_000);
+  if (sessionCache.size > 500) sessionCache.delete(sessionCache.keys().next().value);
+  sessionCache.set(token, { user, expiresMs, ts: now });
+
+  return { token, user };
 }
 
 export function requireAuth(req, res, next) {

@@ -41,7 +41,7 @@ function updateDownloadStatus(db, { eventType, arrId, tmdbId, title }) {
   if (title && title !== 'Unknown') {
     db.prepare(
       `UPDATE downloads SET status = ?${setFinished} WHERE id = (
-         SELECT id FROM downloads WHERE LOWER(title) = LOWER(?) ORDER BY id DESC LIMIT 1
+         SELECT id FROM downloads WHERE title = ? COLLATE NOCASE ORDER BY id DESC LIMIT 1
        )`
     ).run(newStatus, title);
   }
@@ -93,16 +93,19 @@ webhookRouter.post('/', checkWebhookSecret, (req, res) => {
   res.json({ ok: true });
 });
 
-// Pending notifications (persisted across container restarts)
-webhookRouter.get('/', requireAuth, (req, res) => {
-  const rows = getDb().prepare(`
+export function getPendingWebhooks() {
+  return getDb().prepare(`
     SELECT id, event_type AS eventType, title, year, media_type AS type, quality, created_at AS timestamp
     FROM webhook_events
     WHERE dismissed = 0
     ORDER BY id DESC
     LIMIT 20
   `).all();
-  res.json(rows);
+}
+
+// Pending notifications (persisted across container restarts)
+webhookRouter.get('/', requireAuth, (req, res) => {
+  res.json(getPendingWebhooks());
 });
 
 webhookRouter.delete('/:id', requireAuth, (req, res) => {

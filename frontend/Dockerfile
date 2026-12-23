@@ -1,7 +1,7 @@
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 WORKDIR /app
-COPY package.json .
-RUN npm install
+COPY package.json package-lock.json ./
+RUN npm ci
 COPY . .
 ARG VITE_NAS_HOST=192.168.1.100
 ENV VITE_NAS_HOST=$VITE_NAS_HOST

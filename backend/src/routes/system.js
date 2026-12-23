@@ -1,11 +1,13 @@
 import { Router } from 'express';
-import fetch from 'node-fetch';
 import { statfs } from 'fs/promises';
+import { singleFlight } from '../utils/cache.js';
 
 export const systemRouter = Router();
 
-// GET /api/system/storage — free/used/total space on NAS media volume
-systemRouter.get('/storage', async (req, res) => {
+const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+let cache = { data: null, ts: 0 };
+
+async function fetchStorage() {
   const radarrUrl = process.env.RADARR_URL;
   const radarrKey = process.env.RADARR_API_KEY;
 
@@ -26,14 +28,14 @@ systemRouter.get('/storage', async (req, res) => {
           const totalBytes = mediaDisk.totalSpace;
           const freeBytes = mediaDisk.freeSpace;
           const usedBytes = Math.max(0, totalBytes - freeBytes);
-          return res.json({
+          return {
             path: mediaDisk.path,
             totalBytes,
             freeBytes,
             usedBytes,
             usedPercent: Math.round((usedBytes / totalBytes) * 100),
             source: 'radarr',
-          });
+          };
         }
       }
     } catch (err) {
@@ -42,20 +44,38 @@ systemRouter.get('/storage', async (req, res) => {
   }
 
   // Fallback to statfs on /data (mounted on /volume1/plex/media/config/media-backend)
+  const fsInfo = await statfs('/data');
+  const totalBytes = fsInfo.blocks * fsInfo.bsize;
+  const freeBytes = fsInfo.bavail * fsInfo.bsize;
+  const usedBytes = Math.max(0, totalBytes - freeBytes);
+  return {
+    path: '/data',
+    totalBytes,
+    freeBytes,
+    usedBytes,
+    usedPercent: totalBytes > 0 ? Math.round((usedBytes / totalBytes) * 100) : 0,
+    source: 'statfs',
+  };
+}
+
+export async function getStorageSummary() {
+  const now = Date.now();
+  if (cache.data && now - cache.ts < CACHE_TTL_MS) {
+    return cache.data;
+  }
+  return singleFlight('system:storage', async () => {
+    const data = await fetchStorage();
+    cache = { data, ts: Date.now() };
+    return data;
+  });
+}
+
+// GET /api/system/storage — cached free/used/total space on NAS media volume
+systemRouter.get('/storage', async (req, res) => {
   try {
-    const fsInfo = await statfs('/data');
-    const totalBytes = fsInfo.blocks * fsInfo.bsize;
-    const freeBytes = fsInfo.bavail * fsInfo.bsize;
-    const usedBytes = Math.max(0, totalBytes - freeBytes);
-    return res.json({
-      path: '/data',
-      totalBytes,
-      freeBytes,
-      usedBytes,
-      usedPercent: totalBytes > 0 ? Math.round((usedBytes / totalBytes) * 100) : 0,
-      source: 'statfs',
-    });
+    const data = await getStorageSummary();
+    res.json(data);
   } catch (err) {
-    return res.status(500).json({ error: 'STORAGE_CHECK_FAILED', message: err.message });
+    res.status(500).json({ error: 'STORAGE_CHECK_FAILED', message: err.message });
   }
 });

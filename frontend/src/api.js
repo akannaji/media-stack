@@ -40,14 +40,24 @@ export async function apiFetch(path, options = {}) {
   return data;
 }
 
-export function upgradePoster(url) {
+export function upgradePoster(url, size = 'w500') {
   if (!url) return null;
-  return url.replace('/t/p/w200/', '/t/p/w500/');
+  return url.replace('/t/p/w200/', `/t/p/${size}/`);
 }
 
-export function upgradeBackdrop(url) {
+export function posterSrcSet(url) {
+  if (!url || !url.includes('/t/p/')) return undefined;
+  return `${upgradePoster(url, 'w342')} 342w, ${upgradePoster(url, 'w500')} 500w`;
+}
+
+export function upgradeBackdrop(url, size = 'w1280') {
   if (!url) return null;
-  return url.replace('/t/p/w500/', '/t/p/w1280/');
+  return url.replace('/t/p/w500/', `/t/p/${size}/`);
+}
+
+export function backdropSrcSet(url) {
+  if (!url || !url.includes('/t/p/')) return undefined;
+  return `${upgradeBackdrop(url, 'w780')} 780w, ${upgradeBackdrop(url, 'w1280')} 1280w`;
 }
 
 export function formatBytes(bytes) {
