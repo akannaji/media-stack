@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import fetch from 'node-fetch';
 import { getDb } from '../db.js';
 import { invalidateLibraryCache } from './library.js';
 import { sendPushToAll } from '../push.js';
@@ -133,29 +132,6 @@ async function addToSonarr(item) {
     addOptions: { searchForMissingEpisodes: true },
   };
   const resp = await arrPost(url, process.env.SONARR_API_KEY, body);
-  return resp.id;
-}
-
-// ── Readarr ──────────────────────────────────────────────────────────────────
-async function addToReadarr(item) {
-  // Readarr searches by title; it handles books and audiobooks based on your
-  // quality profile config inside Readarr itself
-  const url = `${process.env.READARR_URL}/api/v1/book/lookup?term=${encodeURIComponent(item.title)}`;
-  const lookupResp = await fetch(url, {
-    headers: { 'X-Api-Key': process.env.READARR_API_KEY },
-  });
-  const candidates = await lookupResp.json();
-  if (!candidates?.length) throw new Error('Book not found in Readarr lookup');
-
-  const book = candidates[0];
-  const addUrl = `${process.env.READARR_URL}/api/v1/book`;
-  const body = {
-    ...book,
-    rootFolderPath: '/data/media/audiobooks',
-    monitored:      true,
-    addOptions: { searchForNewBook: true },
-  };
-  const resp = await arrPost(addUrl, process.env.READARR_API_KEY, body);
   return resp.id;
 }
 

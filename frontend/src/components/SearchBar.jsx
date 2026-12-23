@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { apiFetch, upgradePoster } from '../api.js';
 
+const queryCache = new Map();
+
 function statusChip(status) {
   if (status === 'plex') return <span className="status-chip chip-plex">On Plex</span>;
   if (status === 'downloading') return <span className="status-chip chip-downloading">Downloading</span>;
@@ -22,6 +24,7 @@ export function SearchBar({ getItemStatus, onSelectItem }) {
   const [loading, setLoading] = useState(false);
   const wrapRef = useRef(null);
   const timerRef = useRef(null);
+  const abortRef = useRef(null);
 
   useEffect(() => {
     function handleClick(e) {
@@ -35,6 +38,11 @@ export function SearchBar({ getItemStatus, onSelectItem }) {
 
   useEffect(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+
     const trimmed = query.trim();
     if (trimmed.length < 2) {
       setResults([]);
@@ -43,20 +51,45 @@ export function SearchBar({ getItemStatus, onSelectItem }) {
       return;
     }
 
+    const key = trimmed.toLowerCase();
+    if (queryCache.has(key)) {
+      setResults(queryCache.get(key));
+      setOpen(true);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setOpen(true);
     timerRef.current = setTimeout(async () => {
+      const controller = new AbortController();
+      abortRef.current = controller;
       try {
-        const data = await apiFetch(`/api/search?q=${encodeURIComponent(trimmed)}`);
-        setResults(Array.isArray(data) ? data.slice(0, 8) : []);
-      } catch {
+        const data = await apiFetch(`/api/search?q=${encodeURIComponent(trimmed)}`, {
+          signal: controller.signal,
+        });
+        const list = Array.isArray(data) ? data.slice(0, 8) : [];
+        if (queryCache.size >= 50) queryCache.delete(queryCache.keys().next().value);
+        queryCache.set(key, list);
+        setResults(list);
+      } catch (err) {
+        if (err.name === 'AbortError') return;
         setResults([]);
       } finally {
-        setLoading(false);
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+          setLoading(false);
+        }
       }
     }, 260);
 
-    return () => clearTimeout(timerRef.current);
+    return () => {
+      clearTimeout(timerRef.current);
+      if (abortRef.current) {
+        abortRef.current.abort();
+        abortRef.current = null;
+      }
+    };
   }, [query]);
 
   return (
@@ -94,7 +127,7 @@ export function SearchBar({ getItemStatus, onSelectItem }) {
           ) : (
             results.map((item) => {
               const st = getItemStatus(item);
-              const poster = upgradePoster(item.poster);
+              const poster = upgradePoster(item.poster, 'w342');
               return (
                 <button
                   key={item.id}
@@ -105,7 +138,7 @@ export function SearchBar({ getItemStatus, onSelectItem }) {
                   }}
                 >
                   {poster ? (
-                    <img className="search-ac-thumb" src={poster} alt="" />
+                    <img className="search-ac-thumb" src={poster} alt="" loading="lazy" decoding="async" />
                   ) : (
                     <div className="search-ac-thumb" />
                   )}

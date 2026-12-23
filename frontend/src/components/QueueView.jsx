@@ -69,7 +69,7 @@ export function QueueView({ active, history, getItemStatus, onSelectHistoryItem 
                 onClick={() => onSelectHistoryItem(rowItem)}
               >
                 {poster ? (
-                  <img className="row-thumb" src={poster} alt="" />
+                  <img className="row-thumb" src={poster} alt="" loading="lazy" decoding="async" />
                 ) : (
                   <div className="row-thumb" />
                 )}

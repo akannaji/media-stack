@@ -657,6 +657,30 @@ main {
   font-size: 14px;
 }
 
+/* ── Skeletons (zero-CLS instant loading placeholders) ───────────────────── */
+.skeleton {
+  background: linear-gradient(90deg, var(--surface) 25%, var(--surface-2) 50%, var(--surface) 75%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.4s ease-in-out infinite;
+}
+
+.skeleton-line {
+  height: 13px;
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+
+.skeleton-line.short {
+  height: 10px;
+  margin-top: -2px;
+  background: var(--surface);
+}
+
+@keyframes skeletonShimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
 /* ── Panels / Notes / More ───────────────────────────────────────────────── */
 .panel {
   background: var(--surface);

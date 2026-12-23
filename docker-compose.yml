@@ -1,7 +1,13 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
 
   gluetun:
-    image: qmcgaw/gluetun:latest
+    image: qmcgaw/gluetun:v3
     container_name: gluetun
     cap_add:
       - NET_ADMIN
@@ -19,18 +25,28 @@ services:
       - "6881:6881"
       - "6881:6881/udp"
       - "127.0.0.1:8000:8000"
-    restart: unless-stopped
     volumes:
       - /volume1/plex/media/config/gluetun:/gluetun
+    healthcheck:
+      test: ["CMD", "/gluetun-entrypoint", "healthcheck"]
+      interval: 30s
+      timeout: 10s
+      start_period: 20s
+      retries: 3
+    mem_limit: 256m
+    logging: *default-logging
+    restart: unless-stopped
 
   byparr:
     image: ghcr.io/thephaseless/byparr:latest
     container_name: byparr
-    restart: unless-stopped
     environment:
       - LOG_LEVEL=info
     ports:
       - "8191:8191"
+    mem_limit: 1g
+    logging: *default-logging
+    restart: unless-stopped
 
   prowlarr:
     image: lscr.io/linuxserver/prowlarr:latest
@@ -43,9 +59,11 @@ services:
       - /volume1/plex/media/config/prowlarr:/config
     ports:
       - "9696:9696"
-    restart: unless-stopped
     depends_on:
       - byparr
+    mem_limit: 384m
+    logging: *default-logging
+    restart: unless-stopped
 
   radarr:
     image: lscr.io/linuxserver/radarr:latest
@@ -59,6 +77,8 @@ services:
       - /volume1/plex:/data
     ports:
       - "7878:7878"
+    mem_limit: 512m
+    logging: *default-logging
     restart: unless-stopped
 
   sonarr:
@@ -73,6 +93,8 @@ services:
       - /volume1/plex:/data
     ports:
       - "8989:8989"
+    mem_limit: 512m
+    logging: *default-logging
     restart: unless-stopped
 
   shelfarr:
@@ -84,17 +106,20 @@ services:
       - SOLID_QUEUE_IN_PUMA=1
     volumes:
       - /volume1/plex/media/config/shelfarr:/rails/storage
+      - /volume1/plex:/data
       - /volume1/plex/media/audiobooks:/audiobooks
       - /volume1/plex/downloads:/downloads
     ports:
       - "5056:80"
-    restart: unless-stopped
     healthcheck:
       test: curl -f http://localhost/up || exit 1
       interval: 30s
       timeout: 10s
       start_period: 40s
       retries: 3
+    mem_limit: 512m
+    logging: *default-logging
+    restart: unless-stopped
 
   qbittorrent:
     image: lscr.io/linuxserver/qbittorrent:latest
@@ -107,13 +132,16 @@ services:
       - WEBUI_PORT=8080
     volumes:
       - /volume1/plex/media/config/qbittorrent:/config
+      # Unified /data root enables atomic hardlinks with Radarr & Sonarr.
+      # Keep /downloads mounted temporarily for active legacy seeding torrents; remove once qBit save path is /data/downloads.
+      - /volume1/plex:/data
       - /volume1/plex/downloads:/downloads
-      - /volume1/plex/media/movies:/movies
-      - /volume1/plex/media/tv:/tv
-      - /volume1/plex/media/audiobooks:/audiobooks
-    restart: unless-stopped
     depends_on:
-      - gluetun
+      gluetun:
+        condition: service_healthy
+    mem_limit: 1g
+    logging: *default-logging
+    restart: unless-stopped
 
   sabnzbd:
     image: lscr.io/linuxserver/sabnzbd:latest
@@ -127,6 +155,8 @@ services:
       - /volume1/plex:/data
     ports:
       - "8090:8080"
+    mem_limit: 512m
+    logging: *default-logging
     restart: unless-stopped
 
   audiobookshelf:
@@ -140,6 +170,8 @@ services:
       - /volume1/plex/media/config/audiobookshelf/metadata:/metadata
     ports:
       - "13378:80"
+    mem_limit: 512m
+    logging: *default-logging
     restart: unless-stopped
 
   seerr:
@@ -153,10 +185,12 @@ services:
       - /volume1/plex/media/config/seerr:/app/config
     ports:
       - "5055:5055"
-    restart: unless-stopped
     depends_on:
       - radarr
       - sonarr
+    mem_limit: 512m
+    logging: *default-logging
+    restart: unless-stopped
 
   media-backend:
     build:
@@ -189,6 +223,14 @@ services:
       - "127.0.0.1:3001:3001"
     volumes:
       - /volume1/plex/media/config/media-backend:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/api/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    mem_limit: 256m
+    logging: *default-logging
     restart: unless-stopped
 
   media-frontend:
@@ -200,6 +242,9 @@ services:
     container_name: media-frontend
     ports:
       - "3000:80"
-    restart: unless-stopped
     depends_on:
-      - media-backend
+      media-backend:
+        condition: service_healthy
+    mem_limit: 128m
+    logging: *default-logging
+    restart: unless-stopped

@@ -62,6 +62,17 @@ Lessons learned and bugs hit while moving **Gemini Cinema** (MediaBox) to v2 and
   - Pull down the shade to read the text, and enable **Settings → Apps → Gemini → Notifications → Pop on screen** on the phone.
 - **VAPID keys with zero `.env` hassle:** Auto-generate once on first use and persist in SQLite `app_settings` (optional `.env` override still supported).
 
-## 6. Deferred to v3
+## 6. v2.1 Performance & Hardening Switchover Checklist (Manual UI Steps on NAS)
+
+After deploying `v2.1` and recreating containers, apply these 3 quick UI toggles in the Arr/qBit web interfaces:
+
+1. **Sonarr (`:8989` → Settings → Connect → Import Hook):** Enable **On File Import / Download** (`OnDownload`) so TV shows update status to `On Plex` and trigger Web Push alerts.
+2. **Radarr (`:7878` → Settings → Connect → Webhook):** Enable **On Grab** so movies flip to `Downloading` immediately when grabbed.
+3. **Hardlink finish-up (zero-downtime transition):**
+   - `qbittorrent` now has `/volume1/plex:/data` mounted (alongside `/downloads` temporarily so existing seeding torrents don't break).
+   - In **qBittorrent (`:8080` → Settings → Downloads)**, set **Default Save Path** to `/data/downloads/`.
+   - In **Radarr & Sonarr → Settings → Download Clients → Remote Path Mappings**, remove the legacy `gluetun: /downloads/ -> /data/downloads/` mapping once old torrents finish seeding, then drop the temporary `/downloads` line from `qbittorrent` in `docker-compose.yml`.
+
+## 7. Deferred to v3
 
 - **Auto-deletion (Maintainerr):** Deferred while storage still has plenty of headroom + an empty RAID 5 bay. Replaced for now with a read-only **Storage** free-space bar in **More**.

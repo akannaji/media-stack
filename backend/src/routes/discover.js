@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import fetch from 'node-fetch';
 import { singleFlight } from '../utils/cache.js';
 
 export const discoverRouter = Router();

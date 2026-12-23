@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import fetch from 'node-fetch';
 import { getDb } from '../db.js';
 import { singleFlight } from '../utils/cache.js';
 

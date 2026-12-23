@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import fetch from 'node-fetch';
 import { requireAdmin } from '../middleware/auth.js';
 
 export const torrentRouter = Router();
@@ -54,7 +53,7 @@ torrentRouter.post('/add', requireAdmin, async (req, res) => {
   }
   try {
     const cookie = await ensureSession();
-    const body   = new URLSearchParams({ urls: magnet, savepath: '/downloads', category: '' });
+    const body   = new URLSearchParams({ urls: magnet, category: '' });
     const addRes = await fetch(`${QBIT_URL}/api/v2/torrents/add`, {
       method:  'POST',
       body,

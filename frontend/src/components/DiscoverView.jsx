@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { upgradePoster, upgradeBackdrop } from '../api.js';
+import { upgradePoster, posterSrcSet, upgradeBackdrop, backdropSrcSet } from '../api.js';
 
 function PosterBadge({ status }) {
   if (status === 'plex') return <span className="poster-badge badge-plex">On Plex</span>;
@@ -14,50 +14,69 @@ function PosterBadge({ status }) {
   );
 }
 
+const SKELETON_COUNT = 12;
+
 export function DiscoverView({ items, loading, getItemStatus, onSelectItem, onQuickRequest }) {
   const [filter, setFilter] = useState('all');
 
   const featured = items.find((i) => i.backdrop) || items[0] || null;
   const featuredStatus = featured ? getItemStatus(featured) : 'none';
-  const featuredBackdrop = featured ? upgradeBackdrop(featured.backdrop) || upgradePoster(featured.poster) : null;
+  const featuredBackdrop = featured
+    ? upgradeBackdrop(featured.backdrop) || upgradePoster(featured.poster)
+    : null;
+  const featuredSrcSet = featured?.backdrop ? backdropSrcSet(featured.backdrop) : undefined;
 
   const filtered = items.filter((i) => (filter === 'all' ? true : i.type === filter));
 
   return (
     <section>
-      {featured && (
-        <article className="hero">
-          {featuredBackdrop && <img className="hero-bg" src={featuredBackdrop} alt="" />}
-          <div className="hero-scrim" />
-          <div className="hero-content">
-            <div className="hero-meta">
-              <span>Featured</span>
-              <span>{featured.type === 'tv' ? 'TV show' : 'Movie'}</span>
-              {featured.year && <span>{featured.year}</span>}
-              {featured.rating && <span>★ {featured.rating}</span>}
-            </div>
-            <h1 className="hero-title">{featured.title}</h1>
-            {featured.overview && <p className="hero-desc">{featured.overview}</p>}
-            <div className="hero-actions">
-              {featuredStatus === 'plex' ? (
-                <button className="btn btn-plex" onClick={() => onSelectItem(featured)}>
-                  On Plex · Open
-                </button>
-              ) : featuredStatus === 'requested' || featuredStatus === 'downloading' ? (
+      {loading && !featured ? (
+        <div className="hero skeleton" aria-hidden="true" />
+      ) : (
+        featured && (
+          <article className="hero">
+            {featuredBackdrop && (
+              <img
+                className="hero-bg"
+                src={featuredBackdrop}
+                srcSet={featuredSrcSet}
+                sizes="(max-width: 767px) 100vw, 1224px"
+                fetchPriority="high"
+                decoding="async"
+                alt=""
+              />
+            )}
+            <div className="hero-scrim" />
+            <div className="hero-content">
+              <div className="hero-meta">
+                <span>Featured</span>
+                <span>{featured.type === 'tv' ? 'TV show' : 'Movie'}</span>
+                {featured.year && <span>{featured.year}</span>}
+                {featured.rating && <span>★ {featured.rating}</span>}
+              </div>
+              <h1 className="hero-title">{featured.title}</h1>
+              {featured.overview && <p className="hero-desc">{featured.overview}</p>}
+              <div className="hero-actions">
+                {featuredStatus === 'plex' ? (
+                  <button className="btn btn-plex" onClick={() => onSelectItem(featured)}>
+                    On Plex · Open
+                  </button>
+                ) : featuredStatus === 'requested' || featuredStatus === 'downloading' ? (
+                  <button className="btn btn-secondary" onClick={() => onSelectItem(featured)}>
+                    {featuredStatus === 'downloading' ? 'Downloading' : 'Requested'}
+                  </button>
+                ) : (
+                  <button className="btn btn-primary" onClick={() => onQuickRequest(featured)}>
+                    Request {featured.type === 'tv' ? 'show' : 'movie'}
+                  </button>
+                )}
                 <button className="btn btn-secondary" onClick={() => onSelectItem(featured)}>
-                  {featuredStatus === 'downloading' ? 'Downloading' : 'Requested'}
+                  Details
                 </button>
-              ) : (
-                <button className="btn btn-primary" onClick={() => onQuickRequest(featured)}>
-                  Request {featured.type === 'tv' ? 'show' : 'movie'}
-                </button>
-              )}
-              <button className="btn btn-secondary" onClick={() => onSelectItem(featured)}>
-                Details
-              </button>
+              </div>
             </div>
-          </div>
-        </article>
+          </article>
+        )
       )}
 
       <div className="section-head">
@@ -79,20 +98,35 @@ export function DiscoverView({ items, loading, getItemStatus, onSelectItem, onQu
         </div>
       </div>
 
-      {loading ? (
-        <div className="empty-state">Loading trending movies &amp; shows...</div>
+      {loading && items.length === 0 ? (
+        <div className="poster-grid" aria-busy="true">
+          {Array.from({ length: SKELETON_COUNT }).map((_, idx) => (
+            <div key={idx} className="poster-card" aria-hidden="true">
+              <div className="poster-frame skeleton" />
+              <div className="skeleton-line" style={{ width: '78%' }} />
+              <div className="skeleton-line short" style={{ width: '48%' }} />
+            </div>
+          ))}
+        </div>
       ) : filtered.length === 0 ? (
         <div className="empty-state">Nothing to show here right now.</div>
       ) : (
         <div className="poster-grid">
           {filtered.map((item) => {
             const st = getItemStatus(item);
-            const poster = upgradePoster(item.poster);
+            const poster = upgradePoster(item.poster, 'w342');
             return (
               <button key={item.id} className="poster-card" onClick={() => onSelectItem(item)}>
                 <div className="poster-frame">
                   {poster ? (
-                    <img src={poster} alt={item.title} loading="lazy" />
+                    <img
+                      src={poster}
+                      srcSet={posterSrcSet(item.poster)}
+                      sizes="(max-width: 767px) 46vw, (max-width: 959px) 23vw, 15vw"
+                      alt={item.title}
+                      loading="lazy"
+                      decoding="async"
+                    />
                   ) : (
                     <div className="poster-placeholder">{item.title}</div>
                   )}

@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import fetch from 'node-fetch';
 import { requireAdmin } from '../middleware/auth.js';
 import { singleFlight } from '../utils/cache.js';
 

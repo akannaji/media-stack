@@ -9,20 +9,41 @@ import { MoreView } from './components/MoreView.jsx';
 import { DetailSheet } from './components/DetailSheet.jsx';
 import { SplashScreen } from './components/SplashScreen.jsx';
 
+const SWR_KEY = 'gc_swr_v1';
+
+function readSwrCache() {
+  try {
+    const raw = sessionStorage.getItem(SWR_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSwrCache(payload) {
+  try {
+    sessionStorage.setItem(SWR_KEY, JSON.stringify(payload));
+  } catch {}
+}
+
 export default function App() {
+  const initialSwr = readSwrCache();
+
   const [authChecked, setAuthChecked] = useState(false);
   const [authEnabled, setAuthEnabled] = useState(true);
   const [user, setUser] = useState(null);
 
   const [view, setView] = useState('discover');
-  const [discover, setDiscover] = useState([]);
-  const [loadingDiscover, setLoadingDiscover] = useState(true);
-  const [library, setLibrary] = useState({ movies: {}, series: {} });
+  const [discover, setDiscover] = useState(() => initialSwr?.discover || []);
+  const [loadingDiscover, setLoadingDiscover] = useState(() => !(initialSwr?.discover?.length));
+  const [library, setLibrary] = useState(() => initialSwr?.library || { movies: {}, series: {} });
   const [active, setActive] = useState([]);
-  const [history, setHistory] = useState([]);
+  const [history, setHistory] = useState(() => initialSwr?.history || []);
   const [notes, setNotes] = useState([]);
+  const [notesLoaded, setNotesLoaded] = useState(false);
   const [vpn, setVpn] = useState({ connected: false, server: null });
   const [storage, setStorage] = useState(null);
+  const [storageLoaded, setStorageLoaded] = useState(false);
 
   const [selectedItem, setSelectedItem] = useState(null);
   const [avatarBroken, setAvatarBroken] = useState(false);
@@ -57,36 +78,21 @@ export default function App() {
       .finally(() => setAuthChecked(true));
   }, []);
 
-  const loadDiscover = useCallback(async () => {
-    setLoadingDiscover(true);
-    try {
-      const data = await apiFetch('/api/discover');
-      setDiscover(Array.isArray(data) ? data : []);
-    } catch {
-      setDiscover([]);
-    } finally {
-      setLoadingDiscover(false);
-    }
-  }, []);
-
   const loadLibrary = useCallback(async () => {
     try {
       const data = await apiFetch('/api/library/status');
-      setLibrary({ movies: data?.movies || {}, series: data?.series || {} });
-    } catch {}
-  }, []);
-
-  const loadStatus = useCallback(async () => {
-    try {
-      const data = await apiFetch('/api/status');
-      setActive(Array.isArray(data?.active) ? data.active : []);
-    } catch {}
+      const next = { movies: data?.movies || {}, series: data?.series || {} };
+      setLibrary(next);
+      return next;
+    } catch {
+      return null;
+    }
   }, []);
 
   const loadHistory = useCallback(async () => {
     try {
       const data = await apiFetch('/api/history');
-      setHistory(Array.isArray(data) ? data : []);
+      if (Array.isArray(data)) setHistory(data);
     } catch {}
   }, []);
 
@@ -94,13 +100,7 @@ export default function App() {
     try {
       const data = await apiFetch('/api/requests');
       setNotes(Array.isArray(data) ? data : []);
-    } catch {}
-  }, []);
-
-  const loadVpn = useCallback(async () => {
-    try {
-      const data = await apiFetch('/api/vpn');
-      if (data) setVpn(data);
+      setNotesLoaded(true);
     } catch {}
   }, []);
 
@@ -108,43 +108,102 @@ export default function App() {
     try {
       const data = await apiFetch('/api/system/storage');
       if (data) setStorage(data);
+      setStorageLoaded(true);
     } catch {}
   }, []);
 
-  const pollWebhooks = useCallback(async () => {
+  const handleWebhooks = useCallback(
+    async (events) => {
+      if (!Array.isArray(events) || events.length === 0) return;
+      const ev = events[0];
+      const label =
+        ev.eventType === 'Grab'
+          ? `Downloading ${ev.title}`
+          : `${ev.title} is ready on Plex`;
+      showToast(label, ev.eventType === 'Grab' ? 'info' : 'success');
+      await apiFetch(`/api/webhook/${ev.id}`, { method: 'DELETE' }).catch(() => {});
+      loadHistory();
+      loadLibrary();
+    },
+    [showToast, loadHistory, loadLibrary]
+  );
+
+  // Single batched boot fetch (replaces 7 parallel calls)
+  const loadBootstrap = useCallback(async () => {
     try {
-      const events = await apiFetch('/api/webhook');
-      if (Array.isArray(events) && events.length > 0) {
-        const ev = events[0];
-        const label =
-          ev.eventType === 'Grab'
-            ? `Downloading ${ev.title}`
-            : `${ev.title} is ready on Plex`;
-        showToast(label, ev.eventType === 'Grab' ? 'info' : 'success');
-        await apiFetch(`/api/webhook/${ev.id}`, { method: 'DELETE' }).catch(() => {});
-        loadHistory();
-        loadLibrary();
-      }
+      const data = await apiFetch('/api/bootstrap');
+      const nextDiscover = Array.isArray(data?.discover) ? data.discover : [];
+      const nextLib = {
+        movies: data?.library?.movies || {},
+        series: data?.library?.series || {},
+      };
+      const nextHistory = Array.isArray(data?.history) ? data.history : [];
+
+      setDiscover(nextDiscover);
+      setLibrary(nextLib);
+      setActive(Array.isArray(data?.active) ? data.active : []);
+      setHistory(nextHistory);
+      if (data?.vpn) setVpn(data.vpn);
+      writeSwrCache({ discover: nextDiscover, library: nextLib, history: nextHistory });
+      if (data?.webhooks?.length) handleWebhooks(data.webhooks);
+    } catch {
+      // Fallback: keep SWR cache if present
+    } finally {
+      setLoadingDiscover(false);
+    }
+  }, [handleWebhooks]);
+
+  // Single batched poll (replaces 3 separate calls) — paused when tab is hidden
+  const runPoll = useCallback(async () => {
+    try {
+      const data = await apiFetch('/api/poll');
+      if (Array.isArray(data?.active)) setActive(data.active);
+      if (data?.vpn) setVpn(data.vpn);
+      if (data?.webhooks?.length) handleWebhooks(data.webhooks);
     } catch {}
-  }, [showToast, loadHistory, loadLibrary]);
+  }, [handleWebhooks]);
 
   useEffect(() => {
     if (!user) return;
-    loadDiscover();
-    loadLibrary();
-    loadStatus();
-    loadHistory();
-    loadNotes();
-    loadVpn();
-    loadStorage();
+    loadBootstrap();
 
-    const interval = setInterval(() => {
-      loadStatus();
-      loadVpn();
-      pollWebhooks();
-    }, 10000);
-    return () => clearInterval(interval);
-  }, [user, loadDiscover, loadLibrary, loadStatus, loadHistory, loadNotes, loadVpn, loadStorage, pollWebhooks]);
+    let interval = null;
+    const startPolling = () => {
+      if (interval) return;
+      interval = setInterval(() => {
+        if (document.visibilityState === 'visible') runPoll();
+      }, 12000);
+    };
+    const stopPolling = () => {
+      if (interval) {
+        clearInterval(interval);
+        interval = null;
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        runPoll();
+        startPolling();
+      } else {
+        stopPolling();
+      }
+    };
+
+    if (document.visibilityState === 'visible') startPolling();
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      stopPolling();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [user, loadBootstrap, runPoll]);
+
+  // Lazy-load Notes & Storage only when those tabs are visited
+  useEffect(() => {
+    if (!user) return;
+    if (view === 'notes' && !notesLoaded) loadNotes();
+    if (view === 'more' && !storageLoaded) loadStorage();
+  }, [user, view, notesLoaded, storageLoaded, loadNotes, loadStorage]);
 
   const getItemMeta = useCallback(
     (item) => {
@@ -181,15 +240,52 @@ export default function App() {
 
   const getItemStatus = useCallback((item) => getItemMeta(item).status, [getItemMeta]);
 
+  // Optimistic request update with rollback on error
   async function handleRequest(item, monitorCollection = false) {
+    const tmdbId = item.sourceId || item.tmdb_id;
+    const prevLibrary = library;
+    const prevHistory = history;
+    const optimisticId = -Date.now();
+    const who = user?.displayName || user?.username || null;
+
+    setLibrary((prev) => {
+      if (item.type === 'movie' && tmdbId) {
+        return { ...prev, movies: { ...prev.movies, [tmdbId]: { status: 'requested', hasFile: false } } };
+      }
+      if (item.type === 'tv' && tmdbId) {
+        return { ...prev, series: { ...prev.series, [`tmdb:${tmdbId}`]: { status: 'requested', hasFile: false } } };
+      }
+      return prev;
+    });
+
+    setHistory((prev) => [
+      {
+        id: optimisticId,
+        title: item.title,
+        type: item.type,
+        tmdb_id: tmdbId || null,
+        status: 'queued',
+        added_at: new Date().toISOString(),
+        requested_by_name: who,
+        metadata: { poster: item.poster, year: item.year, overview: item.overview },
+      },
+      ...prev,
+    ]);
+
     try {
       await apiFetch('/api/download', {
         method: 'POST',
         body: JSON.stringify({ item, monitorCollection }),
       });
       showToast(`Requested ${item.title}`, 'success');
-      await Promise.all([loadHistory(), loadLibrary(), loadStatus()]);
+      // Reconcile quietly in background
+      loadHistory();
+      loadLibrary();
+      runPoll();
     } catch (err) {
+      // Roll back optimistic state
+      setLibrary(prevLibrary);
+      setHistory(prevHistory);
       if (err.data?.error === 'VPN_REQUIRED') {
         showToast('Connect VPN first before requesting', 'error');
       } else {
@@ -199,36 +295,56 @@ export default function App() {
     }
   }
 
+  // Optimistic note submission with rollback
   async function handleAddNote(message) {
+    const tempId = -Date.now();
+    const optimistic = {
+      id: tempId,
+      message,
+      created_by_name: user?.displayName || user?.username || null,
+      added_at: new Date().toISOString(),
+    };
+    setNotes((prev) => [optimistic, ...prev]);
+
     try {
-      await apiFetch('/api/requests', {
+      const res = await apiFetch('/api/requests', {
         method: 'POST',
         body: JSON.stringify({ message }),
       });
+      setNotes((prev) => prev.map((n) => (n.id === tempId ? { ...n, id: res.id || tempId } : n)));
       showToast('Note sent', 'success');
-      loadNotes();
     } catch (err) {
+      setNotes((prev) => prev.filter((n) => n.id !== tempId));
       showToast(err.message || 'Failed to send note', 'error');
     }
   }
 
   async function handleDeleteNote(id) {
+    const prevNotes = notes;
+    setNotes((prev) => prev.filter((n) => n.id !== id));
     try {
       await apiFetch(`/api/requests/${id}`, { method: 'DELETE' });
-      setNotes((prev) => prev.filter((n) => n.id !== id));
       showToast('Note deleted', 'success');
     } catch (err) {
+      setNotes(prevNotes);
       showToast(err.message || 'Delete failed', 'error');
     }
   }
 
   async function handleToggleVpn() {
-    const endpoint = vpn?.connected ? '/api/vpn/disconnect' : '/api/vpn/connect';
+    const wasConnected = !!vpn?.connected;
+    const endpoint = wasConnected ? '/api/vpn/disconnect' : '/api/vpn/connect';
+    setVpn((prev) => ({
+      ...prev,
+      connected: false,
+      connecting: !wasConnected,
+    }));
     try {
       await apiFetch(endpoint, { method: 'POST' });
-      showToast(vpn?.connected ? 'VPN disconnecting...' : 'VPN connecting...', 'info');
-      setTimeout(loadVpn, 2500);
+      showToast(wasConnected ? 'VPN disconnecting...' : 'VPN connecting...', 'info');
+      setTimeout(runPoll, 2500);
     } catch (err) {
+      setVpn((prev) => ({ ...prev, connected: wasConnected, connecting: false }));
       showToast(err.message || 'VPN toggle failed', 'error');
     }
   }
@@ -237,6 +353,7 @@ export default function App() {
     try {
       await apiFetch('/api/auth/logout', { method: 'POST' });
     } catch {}
+    try { sessionStorage.removeItem(SWR_KEY); } catch {}
     setUser(null);
   }
 
