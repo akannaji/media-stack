@@ -1,29 +1,42 @@
 import { Router } from 'express';
 import fetch from 'node-fetch';
 import { getDb } from '../db.js';
+import { singleFlight } from '../utils/cache.js';
 
 export const statusRouter = Router();
 
 let qbitCookie = null;
+const ACTIVE_CACHE_TTL_MS = 3_000;
+let activeCache = { data: null, ts: 0 };
 
-// GET /api/status - active torrents + usenet + recent history
-statusRouter.get('/', async (req, res) => {
-  try {
-    const [torrents, usenet, history] = await Promise.allSettled([
+export async function getActiveDownloads() {
+  const now = Date.now();
+  if (activeCache.data && now - activeCache.ts < ACTIVE_CACHE_TTL_MS) {
+    return activeCache.data;
+  }
+
+  return singleFlight('status:active', async () => {
+    const [torrents, usenet] = await Promise.allSettled([
       getActiveTorrents(),
       getActiveUsenet(),
-      getHistory(),
     ]);
 
     const active = [
       ...(torrents.status === 'fulfilled' ? torrents.value : []),
-      ...(usenet.status  === 'fulfilled' ? usenet.value  : []),
+      ...(usenet.status   === 'fulfilled' ? usenet.value   : []),
     ];
 
-    res.json({
-      active,
-      history: history.status === 'fulfilled' ? history.value : [],
-    });
+    activeCache = { data: active, ts: Date.now() };
+    return active;
+  });
+}
+
+// GET /api/status - active torrents + usenet (optional ?includeHistory=1 for legacy callers)
+statusRouter.get('/', async (req, res) => {
+  try {
+    const active = await getActiveDownloads();
+    const history = req.query.includeHistory === '1' ? getHistory() : [];
+    res.json({ active, history });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -75,6 +88,7 @@ async function getActiveTorrents() {
 
   const resp = await fetch(`${process.env.QBIT_URL}/api/v2/torrents/info?filter=active`, {
     headers: { Cookie: qbitCookie },
+    signal: AbortSignal.timeout(5000),
   });
   if (!resp.ok) {
     console.error(`[status] qBit torrents fetch failed: ${resp.status}`);
@@ -96,7 +110,7 @@ async function getActiveTorrents() {
   }));
 }
 
-// ── SQLite history ────────────────────────────────────────────────────────────
+// ── SQLite history (opt-in only) ──────────────────────────────────────────────
 function getHistory() {
   const db = getDb();
   const rows = db.prepare(`
@@ -119,6 +133,7 @@ async function ensureQbitLogin() {
     method:  'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body:    params.toString(),
+    signal:  AbortSignal.timeout(5000),
   });
   const authText = await resp.text();
   // Empty = auth bypassed via subnet whitelist

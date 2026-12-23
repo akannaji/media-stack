@@ -1,17 +1,13 @@
 import { Router } from 'express';
 import fetch from 'node-fetch';
+import { singleFlight } from '../utils/cache.js';
 
 export const libraryRouter = Router();
 
 const CACHE_TTL_MS = 60_000;
 let cache = { movies: null, series: null, fetchedAt: 0 };
 
-async function loadArrLibraries() {
-  const now = Date.now();
-  if (cache.movies && cache.series && now - cache.fetchedAt < CACHE_TTL_MS) {
-    return cache;
-  }
-
+async function fetchArrLibraries() {
   const [moviesRes, seriesRes] = await Promise.allSettled([
     process.env.RADARR_URL && process.env.RADARR_API_KEY
       ? fetch(`${process.env.RADARR_URL}/api/v3/movie`, {
@@ -32,10 +28,8 @@ async function loadArrLibraries() {
     for (const m of moviesRes.value) {
       if (!m.tmdbId) continue;
       movies[m.tmdbId] = {
-        arrId: m.id,
         status: m.hasFile ? 'plex' : 'requested',
         hasFile: !!m.hasFile,
-        monitored: !!m.monitored,
       };
     }
   }
@@ -43,29 +37,37 @@ async function loadArrLibraries() {
   const series = {};
   if (seriesRes.status === 'fulfilled' && Array.isArray(seriesRes.value)) {
     for (const s of seriesRes.value) {
-      const stats = s.statistics || {};
-      const hasFile = (stats.episodeFileCount || 0) > 0;
+      const hasFile = (s.statistics?.episodeFileCount || 0) > 0;
       const entry = {
-        arrId: s.id,
         status: hasFile ? 'plex' : 'requested',
         hasFile,
-        episodeFileCount: stats.episodeFileCount || 0,
-        episodeCount: stats.episodeCount || 0,
-        monitored: !!s.monitored,
       };
       if (s.tvdbId) series[`tvdb:${s.tvdbId}`] = entry;
       if (s.tmdbId) series[`tmdb:${s.tmdbId}`] = entry;
     }
   }
 
-  cache = { movies, series, fetchedAt: now };
+  cache = { movies, series, fetchedAt: Date.now() };
   return cache;
 }
 
-// GET /api/library/status — bulk map of movies (by tmdbId) & series (by tmdbId/tvdbId)
+export async function getLibraryStatus() {
+  const now = Date.now();
+  if (cache.movies && cache.series) {
+    if (now - cache.fetchedAt < CACHE_TTL_MS) {
+      return cache;
+    }
+    // Stale-while-revalidate: refresh in background so caller gets instant cached response
+    singleFlight('library:status', fetchArrLibraries).catch(() => {});
+    return cache;
+  }
+  return singleFlight('library:status', fetchArrLibraries);
+}
+
+// GET /api/library/status — compact map of movies (by tmdbId) & series (by tmdbId/tvdbId)
 libraryRouter.get('/status', async (req, res) => {
   try {
-    const data = await loadArrLibraries();
+    const data = await getLibraryStatus();
     res.json({
       movies: data.movies,
       series: data.series,
@@ -80,7 +82,7 @@ libraryRouter.get('/status', async (req, res) => {
 libraryRouter.get('/check', async (req, res) => {
   const { type, tmdbId, tvdbId } = req.query;
   try {
-    const data = await loadArrLibraries();
+    const data = await getLibraryStatus();
     let entry = null;
     if (type === 'movie' && tmdbId) {
       entry = data.movies[Number(tmdbId)] || null;

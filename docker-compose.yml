@@ -18,7 +18,7 @@ services:
       - "8080:8080"
       - "6881:6881"
       - "6881:6881/udp"
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     restart: unless-stopped
     volumes:
       - /volume1/plex/media/config/gluetun:/gluetun
@@ -186,7 +186,7 @@ services:
       - PLEX_ALLOWED_USERS=${PLEX_ALLOWED_USERS:-}
       - WEBHOOK_SECRET=${WEBHOOK_SECRET:-}
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001"
     volumes:
       - /volume1/plex/media/config/media-backend:/data
     restart: unless-stopped

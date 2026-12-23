@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 
 let db;
+let sweepTimer = null;
 
 function ensureColumn(database, table, column, definition) {
   const cols = database.prepare(`PRAGMA table_info(${table})`).all();
@@ -29,9 +30,14 @@ function seedAllowedUsers(database) {
   for (const id of members) upsert.run(id, admins.includes(id) ? 'admin' : 'user');
 }
 
-export function initDb() {
-  db = new Database('/data/mediabox.db');
+export function initDb(dbPath = process.env.DB_PATH || '/data/mediabox.db') {
+  db = new Database(dbPath);
+
+  // Recommended WAL-mode PRAGMAs for safe, fast reads/writes
   db.pragma('journal_mode = WAL');
+  db.pragma('synchronous = NORMAL');
+  db.pragma('temp_store = MEMORY');
+  db.pragma('busy_timeout = 5000');
 
   db.exec(`
     CREATE TABLE IF NOT EXISTS downloads (
@@ -114,10 +120,32 @@ export function initDb() {
   ensureColumn(db, 'feature_requests', 'created_by_user_id', 'TEXT');
   ensureColumn(db, 'feature_requests', 'created_by_name',    'TEXT');
 
+  // Indexes for all hot queries (eliminates full table scans)
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_downloads_added_at        ON downloads(added_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_downloads_tmdb_id         ON downloads(tmdb_id);
+    CREATE INDEX IF NOT EXISTS idx_downloads_arr_id          ON downloads(arr_id);
+    CREATE INDEX IF NOT EXISTS idx_downloads_title_nocase    ON downloads(title COLLATE NOCASE);
+    CREATE INDEX IF NOT EXISTS idx_webhook_events_pending    ON webhook_events(dismissed, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_push_subs_user_id         ON push_subscriptions(user_id);
+    CREATE INDEX IF NOT EXISTS idx_sessions_expires_at       ON sessions(expires_at);
+  `);
+
   seedAllowedUsers(db);
 
-  // Purge expired sessions on boot
-  db.prepare(`DELETE FROM sessions WHERE datetime(expires_at) <= datetime('now')`).run();
+  // Purge expired sessions on boot + hourly background sweep
+  const purgeExpired = () => {
+    try {
+      db.prepare(`DELETE FROM sessions WHERE expires_at <= datetime('now')`).run();
+    } catch (err) {
+      console.error(`[db] Session sweep failed: ${err.message}`);
+    }
+  };
+  purgeExpired();
+
+  if (sweepTimer) clearInterval(sweepTimer);
+  sweepTimer = setInterval(purgeExpired, 60 * 60 * 1000);
+  if (sweepTimer.unref) sweepTimer.unref();
 
   return db;
 }

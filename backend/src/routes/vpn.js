@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import fetch from 'node-fetch';
 import { requireAdmin } from '../middleware/auth.js';
+import { singleFlight } from '../utils/cache.js';
 
 export const vpnRouter = Router();
 
@@ -41,32 +42,21 @@ vpnRouter.post('/disconnect', requireAdmin, async (req, res) => {
   }
 });
 
-vpnRouter.get('/', async (req, res) => {
-  const now = Date.now();
-  if (now - cache.checkedAt < CACHE_TTL_MS) {
-    return res.json(cache);
-  }
-
-  const status = await checkVpnStatus();
-  cache = { ...status, checkedAt: now };
-  res.json(cache);
-});
-
 async function checkVpnStatus() {
   try {
     const [statusRes, ipRes] = await Promise.all([
       fetch(`${GLUETUN_URL}/v1/vpn/status`,   { signal: AbortSignal.timeout(4000) }),
-      fetch(`${GLUETUN_URL}/v1/publicip/ip`,   { signal: AbortSignal.timeout(4000) }),
+      fetch(`${GLUETUN_URL}/v1/publicip/ip`,  { signal: AbortSignal.timeout(4000) }),
     ]);
 
     const statusData = await statusRes.json();
     const ipData     = ipRes.ok ? await ipRes.json() : {};
 
-    const running   = statusData.status === 'running';
-    const hasIp     = !!(ipData.public_ip);
-    const connected = running && hasIp;
+    const running    = statusData.status === 'running';
+    const hasIp      = !!(ipData.public_ip);
+    const connected  = running && hasIp;
     const connecting = running && !hasIp;
-    const server    = ipData.city && ipData.country
+    const server     = ipData.city && ipData.country
       ? `${ipData.city}, ${ipData.country}`
       : null;
 
@@ -76,3 +66,20 @@ async function checkVpnStatus() {
     return { connected: false, server: null, method: 'fallback' };
   }
 }
+
+export async function getVpnStatus() {
+  const now = Date.now();
+  if (now - cache.checkedAt < CACHE_TTL_MS) {
+    return cache;
+  }
+  return singleFlight('gluetun:vpn', async () => {
+    const status = await checkVpnStatus();
+    cache = { ...status, checkedAt: Date.now() };
+    return cache;
+  });
+}
+
+vpnRouter.get('/', async (req, res) => {
+  const status = await getVpnStatus();
+  res.json(status);
+});

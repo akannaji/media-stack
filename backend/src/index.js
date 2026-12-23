@@ -15,12 +15,15 @@ import { torrentRouter }         from './routes/torrent.js';
 import { systemRouter }          from './routes/system.js';
 import { libraryRouter }         from './routes/library.js';
 import { pushRouter }            from './routes/push.js';
+import { batchRouter }           from './routes/batch.js';
 import { requireAuth }           from './middleware/auth.js';
+import { createRateLimiter }     from './middleware/rateLimit.js';
 import { initDb }                from './db.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
 
+app.set('trust proxy', 1);
 app.use(cors({ origin: true, credentials: true }));
 app.use(express.json());
 
@@ -38,15 +41,20 @@ app.use((req, res, next) => {
 // Initialize SQLite
 initDb();
 
+const searchLimiter = createRateLimiter({ windowMs: 60_000, max: 30, name: 'search' });
+
 // Public routes
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api/auth', authRouter);
 
-// Arr webhooks (POST gated by optional WEBHOOK_SECRET; GET/DELETE require auth)
+// Arr webhooks (POST blocked externally by nginx + optional WEBHOOK_SECRET; GET/DELETE require auth)
 app.use('/api/webhook', webhookRouter);
 
+// Authenticated batched routes (bootstrap + live poll; requireAuth applied per-route inside batchRouter)
+app.use('/api', batchRouter);
+
 // Authenticated routes
-app.use('/api/search',          requireAuth, searchRouter);
+app.use('/api/search',          requireAuth, searchLimiter, searchRouter);
 app.use('/api/download',        requireAuth, downloadRouter);
 app.use('/api/status',          requireAuth, statusRouter);
 app.use('/api/vpn',             requireAuth, vpnRouter);
