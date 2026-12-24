@@ -187,3 +187,158 @@ export async function getPlexItemLinks({ type, title, year, tmdbId }) {
     }
   });
 }
+
+// ── Movie Night Roulette & Recently Watched Helpers ───────────────────────────
+
+const MOVIES_CACHE_TTL_MS = 10 * 60 * 1000;
+const RECENT_CACHE_TTL_MS = 10 * 60 * 1000;
+let moviesCache = { data: null, ts: 0 };
+let recentCache = { data: null, ts: 0 };
+
+function extractTmdbId(guids) {
+  if (!Array.isArray(guids)) return null;
+  const match = guids.find((g) => typeof g?.id === 'string' && g.id.startsWith('tmdb://'));
+  if (!match) return null;
+  const num = Number(match.id.slice(7));
+  return Number.isFinite(num) ? num : null;
+}
+
+export async function getPlexMoviesForRoulette() {
+  const { url, token } = getPlexConfig();
+  if (!token) return { movies: [], genres: [] };
+
+  const now = Date.now();
+  if (moviesCache.data && now - moviesCache.ts < MOVIES_CACHE_TTL_MS) {
+    return moviesCache.data;
+  }
+
+  return singleFlight('plex:movies-roulette', async () => {
+    try {
+      const [machineId, sections] = await Promise.all([
+        getPlexMachineId(),
+        getPlexSections(),
+      ]);
+      if (!machineId) return { movies: [], genres: [] };
+
+      const movieSections = sections.filter((s) => s.type === 'movie');
+      const allMovies = [];
+      const genreSet = new Set();
+
+      for (const sec of movieSections) {
+        const resp = await fetch(
+          `${url}/library/sections/${sec.key}/all?includeGuids=1`,
+          { headers: plexHeaders(token), signal: AbortSignal.timeout(8000) }
+        );
+        if (!resp.ok) continue;
+        const data = await resp.json();
+        const items = data?.MediaContainer?.Metadata || [];
+
+        for (const it of items) {
+          const genres = (it.Genre || []).map((g) => g.tag).filter(Boolean);
+          for (const g of genres) genreSet.add(g);
+          const links = buildPlexLinks(machineId, it.ratingKey);
+          const rating = it.audienceRating ?? it.rating ?? null;
+          allMovies.push({
+            ratingKey: String(it.ratingKey),
+            title: it.title,
+            year: it.year ? String(it.year) : '',
+            durationMin: it.duration ? Math.round(it.duration / 60000) : null,
+            genres,
+            watched: (it.viewCount || 0) > 0,
+            rating: rating != null ? Number(rating).toFixed(1) : null,
+            overview: it.summary || '',
+            tmdbId: extractTmdbId(it.Guid),
+            thumb: it.thumb ? `/api/plex/thumb/${it.ratingKey}` : null,
+            webUrl: links.webUrl,
+            appUrl: links.appUrl,
+          });
+        }
+      }
+
+      const result = {
+        movies: allMovies,
+        genres: [...genreSet].sort((a, b) => a.localeCompare(b)),
+      };
+      moviesCache = { data: result, ts: Date.now() };
+      return result;
+    } catch (err) {
+      console.error(`[plex] movies roulette fetch failed: ${err.message}`);
+      return { movies: [], genres: [] };
+    }
+  });
+}
+
+export async function getPlexRecentlyWatched(limit = 5) {
+  const { url, token } = getPlexConfig();
+  if (!token) return [];
+
+  const now = Date.now();
+  if (recentCache.data && now - recentCache.ts < RECENT_CACHE_TTL_MS) {
+    return recentCache.data.slice(0, limit);
+  }
+
+  return singleFlight('plex:recent-watched', async () => {
+    try {
+      const sections = await getPlexSections();
+      const targetSections = sections.filter((s) => s.type === 'movie' || s.type === 'show');
+      const collected = [];
+
+      await Promise.allSettled(
+        targetSections.map(async (sec) => {
+          const params = new URLSearchParams({
+            sort: 'lastViewedAt:desc',
+            'viewCount>>': '0',
+            includeGuids: '1',
+          });
+          const resp = await fetch(
+            `${url}/library/sections/${sec.key}/all?${params.toString()}`,
+            {
+              headers: {
+                ...plexHeaders(token),
+                'X-Plex-Container-Start': '0',
+                'X-Plex-Container-Size': '6',
+              },
+              signal: AbortSignal.timeout(5000),
+            }
+          );
+          if (!resp.ok) return;
+          const data = await resp.json();
+          const items = data?.MediaContainer?.Metadata || [];
+          for (const it of items) {
+            if (!it.lastViewedAt) continue;
+            const tmdbId = extractTmdbId(it.Guid);
+            if (!tmdbId) continue;
+            collected.push({
+              tmdbId,
+              type: sec.type === 'show' ? 'tv' : 'movie',
+              title: it.title,
+              year: it.year ? String(it.year) : '',
+              lastViewedAt: it.lastViewedAt,
+            });
+          }
+        })
+      );
+
+      collected.sort((a, b) => (b.lastViewedAt || 0) - (a.lastViewedAt || 0));
+      recentCache = { data: collected, ts: Date.now() };
+      return collected.slice(0, limit);
+    } catch (err) {
+      console.error(`[plex] recently watched fetch failed: ${err.message}`);
+      return [];
+    }
+  });
+}
+
+export async function fetchPlexThumb(ratingKey) {
+  const { url, token } = getPlexConfig();
+  if (!token || !ratingKey || !/^\d+$/.test(String(ratingKey))) return null;
+
+  const resp = await fetch(
+    `${url}/photo/:/transcode?width=342&height=513&minSize=1&upscale=1&url=${encodeURIComponent(`/library/metadata/${ratingKey}/thumb`)}`,
+    { headers: { 'X-Plex-Token': token }, signal: AbortSignal.timeout(5000) }
+  );
+  if (!resp.ok) return null;
+  const contentType = resp.headers.get('content-type') || 'image/jpeg';
+  const buf = Buffer.from(await resp.arrayBuffer());
+  return { contentType, buf };
+}

@@ -1395,3 +1395,121 @@ main {
   0%   { fill: #FFFFFF; filter: url(#spMegaGlow); }
   100% { fill: #F5CB76; filter: url(#spSoftTextGlow); }
 }
+
+/* ── v2.3: Section controls, For You rail, Report Issue, Roulette ────────── */
+.section-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.poster-rail {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+
+.poster-rail-card {
+  flex: 0 0 138px;
+  scroll-snap-align: start;
+}
+
+@media (min-width: 768px) {
+  .poster-rail { gap: 16px; }
+  .poster-rail-card { flex: 0 0 164px; }
+}
+
+.link-muted-btn {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 4px 8px;
+}
+.link-muted-btn:hover { color: var(--text); }
+
+.issue-form {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  margin-bottom: 14px;
+}
+
+.issue-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.roulette-sheet {
+  padding-top: 4px;
+}
+
+.roulette-body {
+  padding: 16px 20px 6px;
+}
+
+.roulette-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.roulette-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.roulette-stage {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  min-height: 158px;
+  display: flex;
+  align-items: center;
+  transition: border-color 180ms ease;
+}
+
+.roulette-stage.spinning {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(229, 169, 60, 0.18);
+}
+
+.roulette-pick {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+}
+
+.roulette-poster {
+  width: 86px;
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+}
+
+.roulette-pick-title {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}

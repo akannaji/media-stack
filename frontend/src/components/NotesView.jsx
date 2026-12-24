@@ -1,7 +1,15 @@
 import { useState } from 'react';
 import { formatDateShort } from '../api.js';
 
-export function NotesView({ notes, isAdmin, onAddNote, onDeleteNote }) {
+export function NotesView({
+  notes,
+  issues,
+  isAdmin,
+  onAddNote,
+  onDeleteNote,
+  onResolveIssue,
+  onDeleteIssue,
+}) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
 
@@ -20,6 +28,52 @@ export function NotesView({ notes, isAdmin, onAddNote, onDeleteNote }) {
 
   return (
     <section>
+      {isAdmin && (
+        <>
+          <div className="section-head">
+            <h2 className="section-title">Reported issues</h2>
+          </div>
+          <div className="panel">
+            {(!issues || issues.length === 0) ? (
+              <div className="empty-state">No reported issues.</div>
+            ) : (
+              issues.map((iss) => (
+                <div key={iss.id} className="note-item">
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
+                      <strong style={{ fontSize: 14 }}>{iss.title}</strong>
+                      <span className={`status-chip ${iss.status === 'resolved' ? 'chip-plex' : 'chip-error'}`}>
+                        {iss.status === 'resolved' ? 'Resolved' : iss.reason}
+                      </span>
+                    </div>
+                    {iss.note && <p className="note-text">{iss.note}</p>}
+                    <div className="note-meta">
+                      {iss.reported_by_name ? `${iss.reported_by_name} · ` : ''}
+                      {iss.status === 'resolved' ? `${iss.reason} · ` : ''}
+                      {formatDateShort(iss.created_at)}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                    <button
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => onResolveIssue(iss.id, iss.status !== 'resolved')}
+                    >
+                      {iss.status === 'resolved' ? 'Reopen' : 'Resolve'}
+                    </button>
+                    <button
+                      className="btn btn-danger-ghost btn-sm"
+                      onClick={() => onDeleteIssue(iss.id)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </>
+      )}
+
       <div className="section-head">
         <h2 className="section-title">Notes</h2>
       </div>
