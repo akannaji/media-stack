@@ -5,6 +5,8 @@ export function DetailSheet({ item, status, meta, onClose, onRequest, onGoQueue 
   const [submitting, setSubmitting] = useState(false);
   const [collection, setCollection] = useState(null);
   const [monitorCollection, setMonitorCollection] = useState(false);
+  const [plexLinks, setPlexLinks] = useState(null);
+  const [loadingPlexLink, setLoadingPlexLink] = useState(false);
 
   useEffect(() => {
     function onKey(e) {
@@ -17,6 +19,7 @@ export function DetailSheet({ item, status, meta, onClose, onRequest, onGoQueue 
   useEffect(() => {
     setCollection(null);
     setMonitorCollection(false);
+    setPlexLinks(null);
     if (item?.type === 'movie' && item.sourceId && status === 'none') {
       apiFetch(`/api/collection?tmdbId=${item.sourceId}`)
         .then((res) => {
@@ -24,14 +27,32 @@ export function DetailSheet({ item, status, meta, onClose, onRequest, onGoQueue 
         })
         .catch(() => {});
     }
+    if (item && status === 'plex') {
+      setLoadingPlexLink(true);
+      const params = new URLSearchParams({
+        type: item.type === 'tv' ? 'tv' : 'movie',
+        title: item.title || '',
+        year: item.year || '',
+        tmdbId: item.sourceId || '',
+      });
+      apiFetch(`/api/library/plex-link?${params.toString()}`)
+        .then((res) => {
+          if (res) setPlexLinks(res);
+        })
+        .catch(() => {})
+        .finally(() => setLoadingPlexLink(false));
+    }
   }, [item, status]);
 
   if (!item) return null;
 
   const poster = upgradePoster(item.poster);
   const backdrop = upgradeBackdrop(item.backdrop) || poster;
-  const nasHost = import.meta.env.VITE_NAS_HOST || '192.168.1.100';
-  const plexUrl = `http://${nasHost}:32400/web`;
+  const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const fallbackWebUrl = 'https://app.plex.tv/desktop';
+  const plexUrl = plexLinks?.found
+    ? (isMobile ? plexLinks.appUrl : plexLinks.webUrl)
+    : fallbackWebUrl;
 
   async function handleRequest() {
     setSubmitting(true);
@@ -112,9 +133,15 @@ export function DetailSheet({ item, status, meta, onClose, onRequest, onGoQueue 
 
           <div className="sheet-actions">
             {status === 'plex' ? (
-              <a className="btn btn-plex" href={plexUrl} target="_blank" rel="noreferrer">
-                Open in Plex
-              </a>
+              loadingPlexLink ? (
+                <button className="btn btn-plex" disabled>
+                  Finding in Plex...
+                </button>
+              ) : (
+                <a className="btn btn-plex" href={plexUrl} target={isMobile ? undefined : '_blank'} rel={isMobile ? undefined : 'noreferrer'}>
+                  Open in Plex
+                </a>
+              )
             ) : status === 'downloading' || status === 'requested' ? (
               <button
                 className="btn btn-secondary"

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { singleFlight } from '../utils/cache.js';
+import { getPlexItemLinks } from '../plex.js';
 
 export const libraryRouter = Router();
 
@@ -92,6 +93,22 @@ libraryRouter.get('/check', async (req, res) => {
     res.json({ found: !!entry, ...(entry || { status: 'none', hasFile: false }) });
   } catch (err) {
     res.status(500).json({ error: 'LIBRARY_CHECK_FAILED', message: err.message });
+  }
+});
+
+// GET /api/library/plex-link?type=movie|tv&title=&year=&tmdbId=
+libraryRouter.get('/plex-link', async (req, res) => {
+  const { type, title, year, tmdbId } = req.query;
+  try {
+    const links = await getPlexItemLinks({
+      type: type === 'tv' ? 'tv' : 'movie',
+      title: title || '',
+      year: year ? Number(year) : null,
+      tmdbId: tmdbId ? Number(tmdbId) : null,
+    });
+    res.json(links);
+  } catch (err) {
+    res.status(500).json({ error: 'PLEX_LINK_FAILED', message: err.message });
   }
 });
 
