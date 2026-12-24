@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { getDb } from '../db.js';
 import { invalidateLibraryCache } from './library.js';
-import { sendPushToAll } from '../push.js';
+import { sendPushToAdmins } from '../push.js';
 
 export const downloadRouter = Router();
 
@@ -68,7 +68,7 @@ downloadRouter.post('/', async (req, res) => {
     invalidateLibraryCache();
 
     const who = req.user?.displayName || req.user?.username || 'Someone';
-    sendPushToAll({
+    sendPushToAdmins({
       title: 'Request received',
       body: `${who} requested ${item.title}${item.year ? ` (${item.year})` : ''}`,
       url: '/',

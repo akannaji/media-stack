@@ -208,9 +208,10 @@ authRouter.patch('/users/:id', requireAuth, requireAdmin, (req, res) => {
     UPDATE allowed_users SET role = ?, active = ?, display_name = ? WHERE id = ?
   `).run(role, active, displayName, id);
 
-  // Immediately revoke active sessions if user was disabled
+  // Immediately revoke active sessions and push subscriptions if user was disabled
   if (!active && existing.plex_id) {
     db.prepare('DELETE FROM sessions WHERE plex_id = ?').run(existing.plex_id);
+    db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(String(existing.plex_id));
   }
   invalidateAuthCache();
 
@@ -232,6 +233,7 @@ authRouter.delete('/users/:id', requireAuth, requireAdmin, (req, res) => {
   db.prepare('DELETE FROM allowed_users WHERE id = ?').run(id);
   if (existing.plex_id) {
     db.prepare('DELETE FROM sessions WHERE plex_id = ?').run(existing.plex_id);
+    db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(String(existing.plex_id));
   }
   invalidateAuthCache();
   res.json({ ok: true });

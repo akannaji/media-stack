@@ -48,85 +48,82 @@ export function getPlexOpenUrl() {
   return 'https://app.plex.tv/desktop';
 }
 
+async function deliverToSubscriptions(subs, payload) {
+  if (!subs.length) return { sent: 0, failed: 0 };
+  ensureVapidKeys();
+  const db = getDb();
+
+  const body = JSON.stringify({
+    title: payload.title || 'Gemini Cinema',
+    body: payload.body || '',
+    url: payload.url || '/',
+    tag: payload.tag || undefined,
+  });
+
+  let sent = 0;
+  let failed = 0;
+
+  await Promise.allSettled(
+    subs.map(async (s) => {
+      try {
+        await webpush.sendNotification(
+          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+          body
+        );
+        sent++;
+      } catch (err) {
+        failed++;
+        if (err?.statusCode === 404 || err?.statusCode === 410) {
+          db.prepare('DELETE FROM push_subscriptions WHERE id = ?').run(s.id);
+        } else {
+          console.error(`[push] Send failed (${err?.statusCode || err?.message})`);
+        }
+      }
+    })
+  );
+
+  return { sent, failed };
+}
+
+// Only active allowlisted users ever receive push notifications
 export async function sendPushToAll(payload) {
   try {
-    ensureVapidKeys();
-    const db = getDb();
-    const subs = db.prepare('SELECT id, endpoint, p256dh, auth FROM push_subscriptions').all();
-    if (!subs.length) return { sent: 0, failed: 0 };
-
-    const body = JSON.stringify({
-      title: payload.title || 'Gemini Cinema',
-      body: payload.body || '',
-      url: payload.url || '/',
-      tag: payload.tag || undefined,
-    });
-
-    let sent = 0;
-    let failed = 0;
-
-    await Promise.allSettled(
-      subs.map(async (s) => {
-        try {
-          await webpush.sendNotification(
-            { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-            body
-          );
-          sent++;
-        } catch (err) {
-          failed++;
-          // Prune expired/unsubscribed endpoints automatically
-          if (err?.statusCode === 404 || err?.statusCode === 410) {
-            db.prepare('DELETE FROM push_subscriptions WHERE id = ?').run(s.id);
-          } else {
-            console.error(`[push] Send failed (${err?.statusCode || err?.message})`);
-          }
-        }
-      })
-    );
-
-    return { sent, failed };
+    const subs = getDb().prepare(`
+      SELECT ps.id, ps.endpoint, ps.p256dh, ps.auth
+      FROM push_subscriptions ps
+      INNER JOIN allowed_users au ON au.plex_id = ps.user_id AND au.active = 1
+    `).all();
+    return await deliverToSubscriptions(subs, payload);
   } catch (err) {
     console.error(`[push] sendPushToAll error: ${err.message}`);
     return { sent: 0, failed: 0 };
   }
 }
 
+export async function sendPushToAdmins(payload) {
+  try {
+    const subs = getDb().prepare(`
+      SELECT ps.id, ps.endpoint, ps.p256dh, ps.auth
+      FROM push_subscriptions ps
+      INNER JOIN allowed_users au ON au.plex_id = ps.user_id AND au.active = 1 AND au.role = 'admin'
+    `).all();
+    return await deliverToSubscriptions(subs, payload);
+  } catch (err) {
+    console.error(`[push] sendPushToAdmins error: ${err.message}`);
+    return { sent: 0, failed: 0 };
+  }
+}
+
 export async function sendPushToUser(userId, payload) {
   try {
-    ensureVapidKeys();
-    const db = getDb();
-    const subs = db.prepare(
-      'SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?'
-    ).all(String(userId));
-    if (!subs.length) return { sent: 0, failed: 0 };
-
-    const body = JSON.stringify({
-      title: payload.title || 'Gemini Cinema',
-      body: payload.body || '',
-      url: payload.url || '/',
-      tag: payload.tag || undefined,
-    });
-
-    let sent = 0;
-    let failed = 0;
-    await Promise.allSettled(
-      subs.map(async (s) => {
-        try {
-          await webpush.sendNotification(
-            { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-            body
-          );
-          sent++;
-        } catch (err) {
-          failed++;
-          if (err?.statusCode === 404 || err?.statusCode === 410) {
-            db.prepare('DELETE FROM push_subscriptions WHERE id = ?').run(s.id);
-          }
-        }
-      })
-    );
-    return { sent, failed };
+    if (!userId) return { sent: 0, failed: 0 };
+    const subs = getDb().prepare(`
+      SELECT ps.id, ps.endpoint, ps.p256dh, ps.auth
+      FROM push_subscriptions ps
+      INNER JOIN allowed_users au ON au.plex_id = ps.user_id AND au.active = 1
+      WHERE ps.user_id = ?
+    `).all(String(userId));
+    return await deliverToSubscriptions(subs, payload);
   } catch (err) {
     console.error(`[push] sendPushToUser error: ${err.message}`);
     return { sent: 0, failed: 0 };

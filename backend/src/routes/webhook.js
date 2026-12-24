@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { getDb } from '../db.js';
 import { invalidateLibraryCache } from './library.js';
 import { requireAuth } from '../middleware/auth.js';
-import { sendPushToAll, getPlexOpenUrl } from '../push.js';
+import { sendPushToAdmins, sendPushToUser, getPlexOpenUrl } from '../push.js';
+import { getPlexItemLinks } from '../plex.js';
 
 export const webhookRouter = Router();
 
@@ -47,6 +48,28 @@ function updateDownloadStatus(db, { eventType, arrId, tmdbId, title }) {
   }
 }
 
+function findRequesterUserId(db, { arrId, tmdbId, title }) {
+  if (tmdbId) {
+    const row = db
+      .prepare('SELECT requested_by_user_id FROM downloads WHERE tmdb_id = ? AND requested_by_user_id IS NOT NULL ORDER BY id DESC LIMIT 1')
+      .get(tmdbId);
+    if (row?.requested_by_user_id) return row.requested_by_user_id;
+  }
+  if (arrId) {
+    const row = db
+      .prepare('SELECT requested_by_user_id FROM downloads WHERE arr_id = ? AND requested_by_user_id IS NOT NULL ORDER BY id DESC LIMIT 1')
+      .get(arrId);
+    if (row?.requested_by_user_id) return row.requested_by_user_id;
+  }
+  if (title && title !== 'Unknown') {
+    const row = db
+      .prepare('SELECT requested_by_user_id FROM downloads WHERE title = ? COLLATE NOCASE AND requested_by_user_id IS NOT NULL ORDER BY id DESC LIMIT 1')
+      .get(title);
+    if (row?.requested_by_user_id) return row.requested_by_user_id;
+  }
+  return null;
+}
+
 webhookRouter.post('/', checkWebhookSecret, (req, res) => {
   const body = req.body || {};
   const eventType = body.eventType;
@@ -81,12 +104,22 @@ webhookRouter.post('/', checkWebhookSecret, (req, res) => {
     invalidateLibraryCache();
 
     if (eventType === 'Download' || eventType === 'MovieFileImport') {
-      sendPushToAll({
-        title: 'Ready on Plex',
-        body: `${title}${year ? ` (${year})` : ''} is ready to watch.`,
-        url: getPlexOpenUrl(),
-        tag: `ready-${tmdbId || arrId || title}`,
-      }).catch(() => {});
+      const requesterId = findRequesterUserId(db, { arrId, tmdbId, title });
+      // Async deep-link lookup + per-user push (never blocks Arr webhook response)
+      (async () => {
+        const links = await getPlexItemLinks({ type: mediaType, title, year, tmdbId });
+        const payload = {
+          title: 'Ready on Plex',
+          body: `${title}${year ? ` (${year})` : ''} is ready to watch.`,
+          url: links.webUrl || getPlexOpenUrl(),
+          tag: `ready-${tmdbId || arrId || title}`,
+        };
+        if (requesterId) {
+          await sendPushToUser(requesterId, payload);
+        } else {
+          await sendPushToAdmins(payload);
+        }
+      })().catch(() => {});
     }
   }
 

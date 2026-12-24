@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { getDb } from '../db.js';
 import { requireAdmin } from '../middleware/auth.js';
-import { sendPushToAll } from '../push.js';
+import { sendPushToAdmins } from '../push.js';
 
 export const requestsRouter = Router();
 
@@ -19,7 +19,7 @@ requestsRouter.post('/', (req, res) => {
     req.user?.displayName || req.user?.username || null
   );
   const who = req.user?.displayName || req.user?.username || 'Someone';
-  sendPushToAll({
+  sendPushToAdmins({
     title: `Note from ${who}`,
     body: message.trim().slice(0, 140),
     url: '/',
