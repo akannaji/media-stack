@@ -14,19 +14,25 @@ export function RouletteModal({ onClose }) {
   const [spinning, setSpinning] = useState(false);
   const [picked, setPicked] = useState(null);
   const spinTimer = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
+  // Escape handler + unmount-only timer cleanup (never interrupted by parent poll re-renders)
   useEffect(() => {
     function onKey(e) {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current?.();
     }
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
-      if (spinTimer.current) clearInterval(spinTimer.current);
+      if (spinTimer.current) {
+        clearInterval(spinTimer.current);
+        spinTimer.current = null;
+      }
     };
-  }, [onClose]);
+  }, []);
 
   useEffect(() => {
     apiFetch('/api/plex/movies')
@@ -47,9 +53,17 @@ export function RouletteModal({ onClose }) {
     });
   }, [movies, unwatchedOnly, genre, maxRuntime]);
 
+  function stopSpinTimer() {
+    if (spinTimer.current) {
+      clearInterval(spinTimer.current);
+      spinTimer.current = null;
+    }
+    setSpinning(false);
+  }
+
   function spin() {
     if (!pool.length) return;
-    if (spinTimer.current) clearInterval(spinTimer.current);
+    stopSpinTimer();
     setSpinning(true);
 
     let ticks = 0;
@@ -59,9 +73,7 @@ export function RouletteModal({ onClose }) {
       const idx = Math.floor(Math.random() * pool.length);
       setPicked(pool[idx]);
       if (ticks >= totalTicks) {
-        clearInterval(spinTimer.current);
-        spinTimer.current = null;
-        setSpinning(false);
+        stopSpinTimer();
       }
     }, 75);
   }
@@ -95,6 +107,7 @@ export function RouletteModal({ onClose }) {
                 type="checkbox"
                 checked={unwatchedOnly}
                 onChange={(e) => {
+                  stopSpinTimer();
                   setUnwatchedOnly(e.target.checked);
                   setPicked(null);
                 }}
@@ -107,6 +120,7 @@ export function RouletteModal({ onClose }) {
                 className="inline-select"
                 value={genre}
                 onChange={(e) => {
+                  stopSpinTimer();
                   setGenre(e.target.value);
                   setPicked(null);
                 }}
@@ -128,6 +142,7 @@ export function RouletteModal({ onClose }) {
                     type="button"
                     className={`pill-btn ${maxRuntime === val ? 'active' : ''}`}
                     onClick={() => {
+                      stopSpinTimer();
                       setMaxRuntime(val);
                       setPicked(null);
                     }}
@@ -142,10 +157,13 @@ export function RouletteModal({ onClose }) {
           <div className={`roulette-stage ${spinning ? 'spinning' : ''}`}>
             {picked ? (
               <div className="roulette-pick">
-                {picked.thumb ? (
+                {/* Only fetch Plex poster once the spin lands — avoids 12 wasted transcode requests */}
+                {!spinning && picked.thumb ? (
                   <img className="roulette-poster" src={picked.thumb} alt={picked.title} />
                 ) : (
-                  <div className="roulette-poster" />
+                  <div className="roulette-poster" style={{ display: 'grid', placeItems: 'center', color: 'var(--gold)', fontSize: 12, fontWeight: 700 }}>
+                    {spinning ? '•••' : ''}
+                  </div>
                 )}
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <h3 className="roulette-pick-title">{picked.title}</h3>
