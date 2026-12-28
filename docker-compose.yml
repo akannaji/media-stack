@@ -235,6 +235,31 @@ services:
     logging: *default-logging
     restart: unless-stopped
 
+  plex:
+    image: linuxserver/plex:latest
+    container_name: plex
+    network_mode: host
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "105" # render
+      - "44"  # video
+    environment:
+      - PUID=1000
+      - PGID=10
+      - TZ=America/Chicago
+      - VERSION=docker
+    volumes:
+      - /volume1/plex/media/config:/config
+      - /volume1/plex/media/transcode:/transcode
+      - /volume1/plex/media/movies:/movies
+      - /volume1/plex/media/tv:/tv
+      - /volume1/plex/media/music:/music
+      - /volume1/plex/media/pictures:/pictures
+      - /volume1/plex/media/data:/data
+    logging: *default-logging
+    restart: unless-stopped
+
   media-frontend:
     build:
       context: ./frontend
