@@ -6,6 +6,9 @@ x-logging: &default-logging
 
 services:
 
+  # VPN tunnel (NordVPN via WireGuard).
+  # qBittorrent shares this container's network so torrent traffic only leaves through the VPN.
+  # Also exposes the control server on 127.0.0.1:8000 so media-backend can toggle/check status.
   gluetun:
     image: qmcgaw/gluetun:v3
     container_name: gluetun
@@ -37,6 +40,8 @@ services:
     logging: *default-logging
     restart: unless-stopped
 
+  # Headless browser proxy that solves Cloudflare challenges for Prowlarr.
+  # Used when an indexer blocks plain HTTP requests.
   byparr:
     image: ghcr.io/thephaseless/byparr:latest
     container_name: byparr
@@ -48,6 +53,8 @@ services:
     logging: *default-logging
     restart: unless-stopped
 
+  # Indexer manager for torrents and Usenet.
+  # Syncs indexers to Radarr and Sonarr, and routes Cloudflare-protected sites through byparr.
   prowlarr:
     image: lscr.io/linuxserver/prowlarr:latest
     container_name: prowlarr
@@ -65,6 +72,8 @@ services:
     logging: *default-logging
     restart: unless-stopped
 
+  # Movie manager. Searches via Prowlarr, sends downloads to qBittorrent or SABnzbd,
+  # then imports finished files into /data/media/movies for Plex. Notifies media-backend via webhook.
   radarr:
     image: lscr.io/linuxserver/radarr:latest
     container_name: radarr
@@ -81,6 +90,8 @@ services:
     logging: *default-logging
     restart: unless-stopped
 
+  # TV show manager. Same loop as Radarr: searches via Prowlarr, sends downloads to
+  # qBittorrent or SABnzbd, imports episodes into /data/media/tv, and hits media-backend's webhook.
   sonarr:
     image: lscr.io/linuxserver/sonarr:latest
     container_name: sonarr
@@ -97,6 +108,8 @@ services:
     logging: *default-logging
     restart: unless-stopped
 
+  # Audiobook and ebook request/management app (Rails).
+  # Downloads go through /downloads or /data and land in /audiobooks for Audiobookshelf.
   shelfarr:
     image: ghcr.io/pedro-revez-silva/shelfarr:latest
     container_name: shelfarr
@@ -121,6 +134,8 @@ services:
     logging: *default-logging
     restart: unless-stopped
 
+  # Torrent client. Runs inside gluetun's network namespace (no direct WAN access).
+  # Used by Radarr and Sonarr; /data mount lets completed downloads hardlink without copying.
   qbittorrent:
     image: lscr.io/linuxserver/qbittorrent:latest
     container_name: qbittorrent
@@ -143,6 +158,8 @@ services:
     logging: *default-logging
     restart: unless-stopped
 
+  # Usenet downloader. Fetches NZB files queued by Radarr and Sonarr.
+  # Uses the /data mount so imports hardlink/move cleanly into the media library.
   sabnzbd:
     image: lscr.io/linuxserver/sabnzbd:latest
     container_name: sabnzbd
@@ -159,6 +176,8 @@ services:
     logging: *default-logging
     restart: unless-stopped
 
+  # Self-hosted audiobook and podcast server.
+  # Reads files from /volume1/plex/media/audiobooks (separate from Plex).
   audiobookshelf:
     image: ghcr.io/advplyr/audiobookshelf:latest
     container_name: audiobookshelf
@@ -174,6 +193,8 @@ services:
     logging: *default-logging
     restart: unless-stopped
 
+  # Alternate request UI (Overseerr fork) connected to Radarr and Sonarr.
+  # Optional companion to the custom frontend.
   seerr:
     image: ghcr.io/seerr-team/seerr:latest
     container_name: seerr
@@ -192,6 +213,9 @@ services:
     logging: *default-logging
     restart: unless-stopped
 
+  # Custom Express/SQLite API for Gemini Cinema & Meth Stash.
+  # Talks to TMDB, Radarr, Sonarr, qBittorrent, SABnzbd, gluetun, and Plex; stores users,
+  # sessions, notes, issue reports, and push subscriptions in /data.
   media-backend:
     build:
       context: ./backend
@@ -235,6 +259,8 @@ services:
     logging: *default-logging
     restart: unless-stopped
 
+  # Media server. Uses host networking (port 32400) and /dev/dri for Intel QuickSync transcoding.
+  # Serves movies, TV, music, and pictures from /volume1/plex/media; also queried by media-backend.
   plex:
     image: linuxserver/plex:latest
     container_name: plex
@@ -260,6 +286,8 @@ services:
     logging: *default-logging
     restart: unless-stopped
 
+  # Custom React PWA served by Nginx on port 3000 (exposed externally via Tailscale Funnel).
+  # Serves the UI and proxies /api requests to media-backend.
   media-frontend:
     build:
       context: ./frontend
