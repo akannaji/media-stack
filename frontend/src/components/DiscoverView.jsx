@@ -16,7 +16,15 @@ function PosterBadge({ status }) {
 
 const SKELETON_COUNT = 12;
 
-export function DiscoverView({ items, loading, getItemStatus, onSelectItem, onQuickRequest }) {
+export function DiscoverView({
+  items,
+  loading,
+  forYou,
+  getItemStatus,
+  onSelectItem,
+  onQuickRequest,
+  onOpenRoulette,
+}) {
   const [filter, setFilter] = useState('all');
 
   const featured = items.find((i) => i.backdrop) || items[0] || null;
@@ -27,6 +35,10 @@ export function DiscoverView({ items, loading, getItemStatus, onSelectItem, onQu
   const featuredSrcSet = featured?.backdrop ? backdropSrcSet(featured.backdrop) : undefined;
 
   const filtered = items.filter((i) => (filter === 'all' ? true : i.type === filter));
+  const recItems = forYou?.items || [];
+  const recHeading = forYou?.seeds?.length
+    ? `Because you watched ${forYou.seeds[0]}`
+    : 'Because you watched';
 
   return (
     <section>
@@ -81,20 +93,29 @@ export function DiscoverView({ items, loading, getItemStatus, onSelectItem, onQu
 
       <div className="section-head">
         <h2 className="section-title">Trending this week</h2>
-        <div className="filter-pills">
-          {[
-            ['all', 'All'],
-            ['movie', 'Movies'],
-            ['tv', 'TV'],
-          ].map(([key, label]) => (
-            <button
-              key={key}
-              className={`pill-btn ${filter === key ? 'active' : ''}`}
-              onClick={() => setFilter(key)}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="section-controls">
+          <div className="filter-pills">
+            {[
+              ['all', 'All'],
+              ['movie', 'Movies'],
+              ['tv', 'TV'],
+            ].map(([key, label]) => (
+              <button
+                key={key}
+                className={`pill-btn ${filter === key ? 'active' : ''}`}
+                onClick={() => setFilter(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <button className="btn btn-secondary btn-sm" onClick={onOpenRoulette}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+            Spin
+          </button>
         </div>
       </div>
 
@@ -140,6 +161,47 @@ export function DiscoverView({ items, loading, getItemStatus, onSelectItem, onQu
               </button>
             );
           })}
+        </div>
+      )}
+
+      {recItems.length > 0 && (
+        <div style={{ marginTop: 32 }}>
+          <div className="section-head">
+            <h2 className="section-title">{recHeading}</h2>
+          </div>
+          <div className="poster-rail">
+            {recItems.map((item) => {
+              const st = getItemStatus(item);
+              const poster = upgradePoster(item.poster, 'w342');
+              return (
+                <button
+                  key={`${item.type}-${item.id}`}
+                  className="poster-card poster-rail-card"
+                  onClick={() => onSelectItem(item)}
+                >
+                  <div className="poster-frame">
+                    {poster ? (
+                      <img
+                        src={poster}
+                        srcSet={posterSrcSet(item.poster)}
+                        sizes="150px"
+                        alt={item.title}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    ) : (
+                      <div className="poster-placeholder">{item.title}</div>
+                    )}
+                    <PosterBadge status={st} />
+                  </div>
+                  <div className="poster-title">{item.title}</div>
+                  <div className="poster-sub">
+                    {item.basedOn ? `Like ${item.basedOn}` : (item.type === 'tv' ? 'TV show' : 'Movie')}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
     </section>

@@ -7,6 +7,7 @@ import { QueueView } from './components/QueueView.jsx';
 import { NotesView } from './components/NotesView.jsx';
 import { MoreView } from './components/MoreView.jsx';
 import { DetailSheet } from './components/DetailSheet.jsx';
+import { RouletteModal } from './components/RouletteModal.jsx';
 import { SplashScreen } from './components/SplashScreen.jsx';
 
 const SWR_KEY = 'gc_swr_v1';
@@ -41,6 +42,9 @@ export default function App() {
   const [history, setHistory] = useState(() => initialSwr?.history || []);
   const [notes, setNotes] = useState([]);
   const [notesLoaded, setNotesLoaded] = useState(false);
+  const [issues, setIssues] = useState([]);
+  const [forYou, setForYou] = useState({ seeds: [], items: [] });
+  const [rouletteOpen, setRouletteOpen] = useState(false);
   const [vpn, setVpn] = useState({ connected: false, server: null });
   const [storage, setStorage] = useState(null);
   const [storageLoaded, setStorageLoaded] = useState(false);
@@ -101,6 +105,20 @@ export default function App() {
       const data = await apiFetch('/api/requests');
       setNotes(Array.isArray(data) ? data : []);
       setNotesLoaded(true);
+    } catch {}
+  }, []);
+
+  const loadIssues = useCallback(async () => {
+    try {
+      const data = await apiFetch('/api/issues');
+      setIssues(Array.isArray(data) ? data : []);
+    } catch {}
+  }, []);
+
+  const loadForYou = useCallback(async () => {
+    try {
+      const data = await apiFetch('/api/plex/for-you');
+      if (data?.items) setForYou(data);
     } catch {}
   }, []);
 
@@ -166,6 +184,7 @@ export default function App() {
   useEffect(() => {
     if (!user) return;
     loadBootstrap();
+    loadForYou();
 
     let interval = null;
     const startPolling = () => {
@@ -198,12 +217,15 @@ export default function App() {
     };
   }, [user, loadBootstrap, runPoll]);
 
-  // Lazy-load Notes & Storage only when those tabs are visited
+  // Lazy-load Notes, Issues & Storage only when those tabs are visited
   useEffect(() => {
     if (!user) return;
-    if (view === 'notes' && !notesLoaded) loadNotes();
+    if (view === 'notes' && !notesLoaded) {
+      loadNotes();
+      if (user.role === 'admin') loadIssues();
+    }
     if (view === 'more' && !storageLoaded) loadStorage();
-  }, [user, view, notesLoaded, storageLoaded, loadNotes, loadStorage]);
+  }, [user, view, notesLoaded, storageLoaded, loadNotes, loadIssues, loadStorage]);
 
   const getItemMeta = useCallback(
     (item) => {
@@ -331,6 +353,50 @@ export default function App() {
     }
   }
 
+  async function handleReportIssue(payload) {
+    try {
+      const row = await apiFetch('/api/issues', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      if (user?.role === 'admin') setIssues((prev) => [row, ...prev]);
+      showToast('Issue reported', 'success');
+    } catch (err) {
+      showToast(err.message || 'Could not report issue', 'error');
+      throw err;
+    }
+  }
+
+  async function handleResolveIssue(id, resolved) {
+    const prev = issues;
+    setIssues((list) =>
+      list.map((i) => (i.id === id ? { ...i, status: resolved ? 'resolved' : 'open' } : i))
+    );
+    try {
+      const updated = await apiFetch(`/api/issues/${id}/resolve`, {
+        method: 'PATCH',
+        body: JSON.stringify({ resolved }),
+      });
+      setIssues((list) => list.map((i) => (i.id === id ? updated : i)));
+      showToast(resolved ? 'Issue resolved' : 'Issue reopened', 'success');
+    } catch (err) {
+      setIssues(prev);
+      showToast(err.message || 'Update failed', 'error');
+    }
+  }
+
+  async function handleDeleteIssue(id) {
+    const prev = issues;
+    setIssues((list) => list.filter((i) => i.id !== id));
+    try {
+      await apiFetch(`/api/issues/${id}`, { method: 'DELETE' });
+      showToast('Issue deleted', 'success');
+    } catch (err) {
+      setIssues(prev);
+      showToast(err.message || 'Delete failed', 'error');
+    }
+  }
+
   async function handleToggleVpn() {
     const wasConnected = !!vpn?.connected;
     const endpoint = wasConnected ? '/api/vpn/disconnect' : '/api/vpn/connect';
@@ -448,9 +514,11 @@ export default function App() {
             <DiscoverView
               items={discover}
               loading={loadingDiscover}
+              forYou={forYou}
               getItemStatus={getItemStatus}
               onSelectItem={setSelectedItem}
               onQuickRequest={(item) => handleRequest(item, false).catch(() => {})}
+              onOpenRoulette={() => setRouletteOpen(true)}
             />
           </>
         )}
@@ -467,9 +535,12 @@ export default function App() {
         {view === 'notes' && (
           <NotesView
             notes={notes}
+            issues={issues}
             isAdmin={user.role === 'admin'}
             onAddNote={handleAddNote}
             onDeleteNote={handleDeleteNote}
+            onResolveIssue={handleResolveIssue}
+            onDeleteIssue={handleDeleteIssue}
           />
         )}
 
@@ -526,9 +597,12 @@ export default function App() {
           meta={selectedMeta}
           onClose={() => setSelectedItem(null)}
           onRequest={handleRequest}
+          onReportIssue={handleReportIssue}
           onGoQueue={() => setView('queue')}
         />
       )}
+
+      {rouletteOpen && <RouletteModal onClose={() => setRouletteOpen(false)} />}
 
       {toast && <div className={`toast ${toast.kind}`}>{toast.message}</div>}
     </div>

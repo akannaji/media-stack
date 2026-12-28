@@ -1,12 +1,26 @@
 import { useEffect, useState } from 'react';
 import { apiFetch, upgradePoster, upgradeBackdrop } from '../api.js';
 
-export function DetailSheet({ item, status, meta, onClose, onRequest, onGoQueue }) {
+const ISSUE_REASONS = [
+  'Bad audio',
+  'Wrong file',
+  'Missing subtitles',
+  "Won't play",
+  'Other',
+];
+
+export function DetailSheet({ item, status, meta, onClose, onRequest, onReportIssue, onGoQueue }) {
   const [submitting, setSubmitting] = useState(false);
   const [collection, setCollection] = useState(null);
   const [monitorCollection, setMonitorCollection] = useState(false);
   const [plexLinks, setPlexLinks] = useState(null);
   const [loadingPlexLink, setLoadingPlexLink] = useState(false);
+
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState('Bad audio');
+  const [reportNote, setReportNote] = useState('');
+  const [reporting, setReporting] = useState(false);
+  const [reported, setReported] = useState(false);
 
   useEffect(() => {
     function onKey(e) {
@@ -20,6 +34,11 @@ export function DetailSheet({ item, status, meta, onClose, onRequest, onGoQueue 
     setCollection(null);
     setMonitorCollection(false);
     setPlexLinks(null);
+    setReportOpen(false);
+    setReportReason('Bad audio');
+    setReportNote('');
+    setReported(false);
+
     if (item?.type === 'movie' && item.sourceId && status === 'none') {
       apiFetch(`/api/collection?tmdbId=${item.sourceId}`)
         .then((res) => {
@@ -60,6 +79,26 @@ export function DetailSheet({ item, status, meta, onClose, onRequest, onGoQueue 
       await onRequest(item, monitorCollection);
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleSubmitReport(e) {
+    e.preventDefault();
+    if (!onReportIssue) return;
+    setReporting(true);
+    try {
+      await onReportIssue({
+        title: item.title,
+        type: item.type === 'tv' ? 'tv' : 'movie',
+        tmdbId: item.sourceId || item.tmdb_id || null,
+        year: item.year || null,
+        reason: reportReason,
+        note: reportNote.trim() || null,
+      });
+      setReported(true);
+      setReportOpen(false);
+    } finally {
+      setReporting(false);
     }
   }
 
@@ -131,6 +170,40 @@ export function DetailSheet({ item, status, meta, onClose, onRequest, onGoQueue 
             </label>
           )}
 
+          {reportOpen && (
+            <form className="issue-form" onSubmit={handleSubmitReport}>
+              <div className="issue-reasons">
+                {ISSUE_REASONS.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    className={`pill-btn ${reportReason === r ? 'active' : ''}`}
+                    onClick={() => setReportReason(r)}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+              <input
+                className="inline-input"
+                style={{ width: '100%', marginTop: 10 }}
+                type="text"
+                placeholder="Optional note (e.g. audio out of sync at 12m)"
+                value={reportNote}
+                onChange={(e) => setReportNote(e.target.value)}
+                maxLength={280}
+              />
+              <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                <button className="btn btn-primary btn-sm" type="submit" disabled={reporting}>
+                  {reporting ? 'Sending...' : 'Send report'}
+                </button>
+                <button className="btn btn-secondary btn-sm" type="button" onClick={() => setReportOpen(false)}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+
           <div className="sheet-actions">
             {status === 'plex' ? (
               loadingPlexLink ? (
@@ -163,6 +236,21 @@ export function DetailSheet({ item, status, meta, onClose, onRequest, onGoQueue 
               Close
             </button>
           </div>
+
+          {status === 'plex' && !reportOpen && (
+            <div style={{ marginTop: 12, textAlign: 'center' }}>
+              {reported ? (
+                <span className="sheet-meta" style={{ color: '#7EE0B0' }}>Issue reported to admin.</span>
+              ) : (
+                <button
+                  className="link-muted-btn"
+                  onClick={() => setReportOpen(true)}
+                >
+                  Report an issue with this {item.type === 'tv' ? 'show' : 'movie'}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

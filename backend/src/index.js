@@ -14,6 +14,8 @@ import { torrentRouter }         from './routes/torrent.js';
 import { systemRouter }          from './routes/system.js';
 import { libraryRouter }         from './routes/library.js';
 import { pushRouter }            from './routes/push.js';
+import { issuesRouter }          from './routes/issues.js';
+import { plexRouter }            from './routes/plexRoutes.js';
 import { batchRouter }           from './routes/batch.js';
 import { requireAuth }           from './middleware/auth.js';
 import { createRateLimiter }     from './middleware/rateLimit.js';
@@ -65,6 +67,8 @@ app.use('/api/torrent',         requireAuth, torrentRouter);
 app.use('/api/system',          requireAuth, systemRouter);
 app.use('/api/library',         requireAuth, libraryRouter);
 app.use('/api/push',            requireAuth, pushRouter);
+app.use('/api/issues',          requireAuth, issuesRouter);
+app.use('/api/plex',            requireAuth, plexRouter);
 
 app.listen(PORT, () => {
   console.log(`Gemini Cinema backend running on port ${PORT}`);

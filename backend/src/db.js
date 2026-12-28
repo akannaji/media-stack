@@ -112,6 +112,21 @@ export function initDb(dbPath = process.env.DB_PATH || '/data/mediabox.db') {
       key   TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS issue_reports (
+      id               INTEGER PRIMARY KEY AUTOINCREMENT,
+      title            TEXT NOT NULL,
+      media_type       TEXT NOT NULL DEFAULT 'movie',
+      tmdb_id          INTEGER,
+      year             TEXT,
+      reason           TEXT NOT NULL,
+      note             TEXT,
+      status           TEXT NOT NULL DEFAULT 'open', -- open | resolved
+      reported_by_id   TEXT,
+      reported_by_name TEXT,
+      created_at       TEXT DEFAULT (datetime('now')),
+      resolved_at      TEXT
+    );
   `);
 
   // Idempotent migrations for existing v1 databases
@@ -129,6 +144,7 @@ export function initDb(dbPath = process.env.DB_PATH || '/data/mediabox.db') {
     CREATE INDEX IF NOT EXISTS idx_webhook_events_pending    ON webhook_events(dismissed, id DESC);
     CREATE INDEX IF NOT EXISTS idx_push_subs_user_id         ON push_subscriptions(user_id);
     CREATE INDEX IF NOT EXISTS idx_sessions_expires_at       ON sessions(expires_at);
+    CREATE INDEX IF NOT EXISTS idx_issue_reports_status      ON issue_reports(status, id DESC);
   `);
 
   seedAllowedUsers(db);
