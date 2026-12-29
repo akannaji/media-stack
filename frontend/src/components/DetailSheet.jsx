@@ -34,12 +34,59 @@ export function DetailSheet({ item, status, meta, onClose, onRequest, onReportIs
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  async function fetchTvSeasons(tmdbId) {
+    setLoadingSeasons(true);
+    try {
+      const res = await apiFetch(`/api/tv/seasons?tmdbId=${tmdbId}`);
+      if (!res || !Array.isArray(res.seasons)) return null;
+      setTvSeasonsInfo(res);
+      if (!res.inSonarr) {
+        setSelectedSeasons(res.seasons.map((s) => s.number));
+        setMonitorFuture(true);
+      } else {
+        setSelectedSeasons([]);
+        setMonitorFuture(false);
+      }
+      return res;
+    } catch (_) {
+      return null;
+    } finally {
+      setLoadingSeasons(false);
+    }
+  }
+
+  // Fetch TV seasons only when the opened item changes (never on optimistic status flips)
   useEffect(() => {
-    setCollection(null);
-    setMonitorCollection(false);
     setTvSeasonsInfo(null);
     setSelectedSeasons([]);
     setMonitorFuture(true);
+    if (item?.type !== 'tv' || !item.sourceId) return;
+
+    let cancelled = false;
+    setLoadingSeasons(true);
+    apiFetch(`/api/tv/seasons?tmdbId=${item.sourceId}`)
+      .then((res) => {
+        if (cancelled || !res || !Array.isArray(res.seasons)) return;
+        setTvSeasonsInfo(res);
+        if (!res.inSonarr) {
+          setSelectedSeasons(res.seasons.map((s) => s.number));
+          setMonitorFuture(true);
+        } else {
+          setSelectedSeasons([]);
+          setMonitorFuture(false);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingSeasons(false);
+      });
+
+    return () => { cancelled = true; };
+  }, [item?.type, item?.sourceId]);
+
+  useEffect(() => {
+    setCollection(null);
+    setMonitorCollection(false);
     setPlexLinks(null);
     setReportOpen(false);
     setReportReason('Bad audio');
@@ -52,24 +99,6 @@ export function DetailSheet({ item, status, meta, onClose, onRequest, onReportIs
           if (res?.collection) setCollection(res.collection);
         })
         .catch(() => {});
-    }
-    if (item?.type === 'tv' && item.sourceId) {
-      setLoadingSeasons(true);
-      apiFetch(`/api/tv/seasons?tmdbId=${item.sourceId}`)
-        .then((res) => {
-          if (!res || !Array.isArray(res.seasons)) return;
-          setTvSeasonsInfo(res);
-          if (!res.inSonarr) {
-            const allNums = res.seasons.map((s) => s.number);
-            setSelectedSeasons(allNums);
-            setMonitorFuture(true);
-          } else {
-            setSelectedSeasons([]);
-            setMonitorFuture(false);
-          }
-        })
-        .catch(() => {})
-        .finally(() => setLoadingSeasons(false));
     }
     if (item && status === 'plex') {
       setLoadingPlexLink(true);
@@ -136,6 +165,9 @@ export function DetailSheet({ item, status, meta, onClose, onRequest, onReportIs
         monitorCollection,
         ...(showSeasonPicker ? { seasons: selectedSeasons, monitorFuture } : {}),
       });
+      if (isTv && item.sourceId) {
+        await fetchTvSeasons(item.sourceId);
+      }
     } finally {
       setSubmitting(false);
     }

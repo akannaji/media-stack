@@ -20,6 +20,7 @@ export async function lookupTvdbId(tmdbId) {
 // GET /api/tv/seasons?tmdbId=<id>
 // Returns Sonarr/TVDB-aligned seasons so picked season numbers always match Sonarr.
 tvRouter.get('/seasons', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   const tmdbId = Number(req.query.tmdbId);
   if (!tmdbId) return res.status(400).json({ error: 'INVALID_TMDB_ID' });
 
