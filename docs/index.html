@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GC Stash — Docs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #121010; --surface: #1B1817; --surface-2: #24201E;
+    --line: rgba(242, 237, 228, 0.1); --line-strong: rgba(242, 237, 228, 0.2);
+    --text: #F2EDE4; --muted: #A39A8F; --gold: #E5A93C; --gold-ink: #17120A;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    display: grid; place-items: center; padding: 28px 16px;
+  }
+  .wrap { width: 100%; max-width: 680px; }
+  .badge {
+    display: inline-grid; place-items: center; width: 40px; height: 40px;
+    border-radius: 11px; background: var(--gold); color: var(--gold-ink);
+    font-weight: 800; font-size: 16px; letter-spacing: -0.04em; margin-bottom: 14px;
+  }
+  h1 { margin: 0 0 8px; font-size: 28px; font-weight: 800; letter-spacing: -0.03em; }
+  p.lead { margin: 0 0 26px; font-size: 14.5px; color: var(--muted); line-height: 1.5; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+  a.card {
+    display: block; text-decoration: none; color: var(--text);
+    background: var(--surface); border: 1px solid var(--line-strong);
+    border-radius: 16px; padding: 20px; transition: border-color 140ms ease, transform 140ms ease;
+  }
+  a.card:hover { border-color: var(--gold); transform: translateY(-2px); background: var(--surface-2); }
+  a.card h2 { margin: 0 0 6px; font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
+  a.card p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .foot { margin-top: 22px; font-size: 12.5px; color: var(--muted); }
+  .foot a { color: var(--gold); text-decoration: none; font-weight: 600; }
+  .foot a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="badge">GC</div>
+    <h1>Media Stack Docs</h1>
+    <p class="lead">Interactive documentation for the self-hosted Docker Compose stack and GC Stash PWA.</p>
+    <div class="cards">
+      <a class="card" href="./architecture.html">
+        <h2>Architecture Map</h2>
+        <p>Interactive React Flow diagram of all 13 containers, VPN tunnel, storage hardlinks, and flows.</p>
+      </a>
+      <a class="card" href="./swagger.html">
+        <h2>API Reference</h2>
+        <p>Swagger UI generated from the OpenAPI 3.1 spec covering every backend route.</p>
+      </a>
+    </div>
+    <div class="foot">
+      Raw spec: <a href="./openapi.yaml">openapi.yaml</a>
+    </div>
+  </div>
+</body>
+</html>
