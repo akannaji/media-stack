@@ -151,41 +151,11 @@ async function addToSonarr(item) {
   } catch (_) {}
 
   if (existing) {
-    const updatedSeasons = (existing.seasons || []).map((s) => {
-      if (selectedSeasons && selectedSeasons.has(s.seasonNumber)) {
-        return { ...s, monitored: true };
-      }
-      if (!selectedSeasons && s.seasonNumber > 0) {
-        return { ...s, monitored: true };
-      }
-      return s;
-    });
-
-    const putResp = await fetch(`${sonarrUrl}/api/v3/series/${existing.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'X-Api-Key': apiKey },
-      body: JSON.stringify({ ...existing, monitored: true, seasons: updatedSeasons }),
-    });
-    if (!putResp.ok) {
-      const text = await putResp.text();
-      throw new Error(`Sonarr update failed (${putResp.status}): ${text.slice(0, 200)}`);
-    }
-
-    const seasonsToSearch = selectedSeasons
-      ? [...selectedSeasons]
-      : updatedSeasons.filter((s) => s.seasonNumber > 0).map((s) => s.seasonNumber);
-
-    for (const seasonNumber of seasonsToSearch) {
-      await arrPost(`${sonarrUrl}/api/v3/command`, apiKey, {
-        name: 'SeasonSearch',
-        seriesId: existing.id,
-        seasonNumber,
-      });
-    }
-    return existing.id;
+    return monitorAndSearchSeasons(sonarrUrl, apiKey, existing, selectedSeasons);
   }
 
-  // New series — build explicit per-season monitoring when user picked specific seasons
+  // New series — Sonarr's addOptions.monitor='none' overrides seasons[].monitored=true on POST,
+  // so create unmonitored first, then PUT explicit per-season monitoring + trigger SeasonSearch.
   let seasonsPayload;
   if (selectedSeasons) {
     let knownNumbers = [];
@@ -223,11 +193,49 @@ async function addToSonarr(item) {
     ...(seasonsPayload ? { seasons: seasonsPayload } : {}),
     addOptions: {
       monitor:                  selectedSeasons ? 'none' : (item.monitorFuture ? 'all' : 'existing'),
-      searchForMissingEpisodes: true,
+      searchForMissingEpisodes: !selectedSeasons,
     },
   };
-  const resp = await arrPost(`${sonarrUrl}/api/v3/series`, apiKey, body);
-  return resp.id;
+  const created = await arrPost(`${sonarrUrl}/api/v3/series`, apiKey, body);
+  if (selectedSeasons) {
+    return monitorAndSearchSeasons(sonarrUrl, apiKey, created, selectedSeasons);
+  }
+  return created.id;
+}
+
+async function monitorAndSearchSeasons(sonarrUrl, apiKey, series, selectedSeasons) {
+  const updatedSeasons = (series.seasons || []).map((s) => {
+    if (selectedSeasons && selectedSeasons.has(s.seasonNumber)) {
+      return { ...s, monitored: true };
+    }
+    if (!selectedSeasons && s.seasonNumber > 0) {
+      return { ...s, monitored: true };
+    }
+    return s;
+  });
+
+  const putResp = await fetch(`${sonarrUrl}/api/v3/series/${series.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'X-Api-Key': apiKey },
+    body: JSON.stringify({ ...series, monitored: true, seasons: updatedSeasons }),
+  });
+  if (!putResp.ok) {
+    const text = await putResp.text();
+    throw new Error(`Sonarr update failed (${putResp.status}): ${text.slice(0, 200)}`);
+  }
+
+  const seasonsToSearch = selectedSeasons
+    ? [...selectedSeasons]
+    : updatedSeasons.filter((s) => s.seasonNumber > 0).map((s) => s.seasonNumber);
+
+  for (const seasonNumber of seasonsToSearch) {
+    await arrPost(`${sonarrUrl}/api/v3/command`, apiKey, {
+      name: 'SeasonSearch',
+      seriesId: series.id,
+      seasonNumber,
+    });
+  }
+  return series.id;
 }
 
 // ── Shared arr POST helper ────────────────────────────────────────────────────
