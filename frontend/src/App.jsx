@@ -11,6 +11,7 @@ import { RouletteModal } from './components/RouletteModal.jsx';
 import { SplashScreen } from './components/SplashScreen.jsx';
 
 const SWR_KEY = 'gc_swr_v1';
+const TAB_ORDER = ['discover', 'queue', 'notes', 'more'];
 
 function readSwrCache() {
   try {
@@ -35,6 +36,8 @@ export default function App() {
   const [user, setUser] = useState(null);
 
   const [view, setView] = useState('discover');
+  const [swipeDir, setSwipeDir] = useState(null);
+  const touchRef = useRef(null);
   const [discover, setDiscover] = useState(() => initialSwr?.discover || []);
   const [loadingDiscover, setLoadingDiscover] = useState(() => !(initialSwr?.discover?.length));
   const [library, setLibrary] = useState(() => initialSwr?.library || { movies: {}, series: {} });
@@ -263,7 +266,9 @@ export default function App() {
   const getItemStatus = useCallback((item) => getItemMeta(item).status, [getItemMeta]);
 
   // Optimistic request update with rollback on error
-  async function handleRequest(item, monitorCollection = false) {
+  async function handleRequest(item, opts = false) {
+    const { monitorCollection = false, seasons, monitorFuture } =
+      typeof opts === 'boolean' ? { monitorCollection: opts } : (opts || {});
     const tmdbId = item.sourceId || item.tmdb_id;
     const prevLibrary = library;
     const prevHistory = history;
@@ -297,9 +302,18 @@ export default function App() {
     try {
       await apiFetch('/api/download', {
         method: 'POST',
-        body: JSON.stringify({ item, monitorCollection }),
+        body: JSON.stringify({
+          item,
+          monitorCollection,
+          ...(Array.isArray(seasons) ? { seasons } : {}),
+          ...(monitorFuture !== undefined ? { monitorFuture } : {}),
+        }),
       });
-      showToast(`Requested ${item.title}`, 'success');
+      const seasonNote =
+        item.type === 'tv' && Array.isArray(seasons) && seasons.length > 0
+          ? ` (${seasons.length <= 2 ? seasons.map((n) => `S${n}`).join(', ') : `${seasons.length} seasons`})`
+          : '';
+      showToast(`Requested ${item.title}${seasonNote}`, 'success');
       // Reconcile quietly in background
       loadHistory();
       loadLibrary();
@@ -455,6 +469,44 @@ export default function App() {
 
   const selectedMeta = getItemMeta(selectedItem);
 
+  function handleTouchStart(e) {
+    if (selectedItem || rouletteOpen || e.touches.length !== 1) {
+      touchRef.current = null;
+      return;
+    }
+    const t = e.touches[0];
+    // Preserve iOS/Android edge back-swipe gesture
+    if (t.clientX < 24 || t.clientX > window.innerWidth - 24) {
+      touchRef.current = null;
+      return;
+    }
+    if (e.target.closest?.('.poster-rail, input, textarea, select, [data-no-swipe]')) {
+      touchRef.current = null;
+      return;
+    }
+    touchRef.current = { x: t.clientX, y: t.clientY, time: Date.now() };
+  }
+
+  function handleTouchEnd(e) {
+    const start = touchRef.current;
+    touchRef.current = null;
+    if (!start || e.changedTouches.length !== 1) return;
+    if (Date.now() - start.time > 600) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+
+    const idx = TAB_ORDER.indexOf(view);
+    if (idx === -1) return;
+    const nextIdx = dx < 0 ? idx + 1 : idx - 1;
+    if (nextIdx < 0 || nextIdx >= TAB_ORDER.length) return;
+
+    setSwipeDir(dx < 0 ? 'left' : 'right');
+    setView(TAB_ORDER[nextIdx]);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
   return (
     <div className="shell">
       {showSplash && <SplashScreen onDone={dismissSplash} />}
@@ -507,7 +559,13 @@ export default function App() {
         </div>
       </header>
 
-      <main>
+      <main
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        className={swipeDir ? `swipe-in-${swipeDir}` : undefined}
+        key={view}
+        onAnimationEnd={() => { if (swipeDir) setSwipeDir(null); }}
+      >
         {view === 'discover' && (
           <>
             <SearchBar getItemStatus={getItemStatus} onSelectItem={setSelectedItem} />
@@ -517,7 +575,10 @@ export default function App() {
               forYou={forYou}
               getItemStatus={getItemStatus}
               onSelectItem={setSelectedItem}
-              onQuickRequest={(item) => handleRequest(item, false).catch(() => {})}
+              onQuickRequest={(item) => {
+                if (item.type === 'tv') setSelectedItem(item);
+                else handleRequest(item, false).catch(() => {});
+              }}
               onOpenRoulette={() => setRouletteOpen(true)}
             />
           </>
