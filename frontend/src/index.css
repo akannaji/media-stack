@@ -1513,3 +1513,226 @@ main {
   line-height: 1.2;
   letter-spacing: -0.02em;
 }
+
+/* ── v2.4: Season Picker, Spin Callout Strip, Picked For You Rail ────────── */
+.btn-gold-outline {
+  background: rgba(229, 169, 60, 0.12);
+  color: var(--gold);
+  border-color: rgba(229, 169, 60, 0.45);
+}
+.btn-gold-outline:hover:not(:disabled) {
+  background: rgba(229, 169, 60, 0.22);
+  border-color: var(--gold);
+}
+
+.roulette-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 24px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.roulette-strip-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.roulette-strip-text strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+.roulette-strip-text span {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.rail-section {
+  margin-bottom: 26px;
+}
+
+.rail-arrows {
+  display: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.rail-arrow-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: 0;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.rail-arrow-btn:hover {
+  background: var(--surface-2);
+  border-color: rgba(229, 169, 60, 0.5);
+}
+
+@media (min-width: 768px) {
+  .rail-arrows { display: flex; }
+  .poster-rail {
+    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 94%, transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0%, #000 94%, transparent 100%);
+    padding-right: 28px;
+  }
+  .roulette-strip-text {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 10px;
+  }
+}
+
+.season-box {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  margin-bottom: 16px;
+}
+
+.season-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.season-label {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.quick-pills {
+  display: flex;
+  gap: 5px;
+}
+
+.q-pill {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.q-pill:hover { color: var(--text); border-color: var(--line-strong); }
+.q-pill.active {
+  background: var(--text);
+  color: var(--bg);
+  border-color: var(--text);
+}
+
+.season-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.s-chip {
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  padding: 9px 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.s-chip:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  background: var(--surface-3);
+}
+.s-chip.selected {
+  background: rgba(229, 169, 60, 0.14);
+  border-color: rgba(229, 169, 60, 0.65);
+}
+.s-chip.selected .s-num { color: var(--gold); }
+
+.s-chip.on-plex {
+  background: var(--plex-bg);
+  border-color: rgba(63, 168, 118, 0.35);
+  cursor: default;
+  opacity: 0.92;
+}
+.s-chip.downloading {
+  background: var(--info-bg);
+  border-color: rgba(108, 166, 232, 0.38);
+  cursor: default;
+}
+
+.s-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.s-num { font-size: 13.5px; font-weight: 700; }
+
+.s-check {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+  color: transparent;
+  flex-shrink: 0;
+}
+.s-chip.selected .s-check {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--gold-ink);
+}
+.s-chip.on-plex .s-check {
+  background: var(--plex);
+  border-color: var(--plex);
+  color: #0B1912;
+}
+
+.s-sub { font-size: 11px; color: var(--muted); }
+.s-chip.on-plex .s-sub { color: #7EE0B0; font-weight: 600; }
+.s-chip.downloading .s-sub { color: #9CC7F7; font-weight: 600; }
+
+.future-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.future-note input { accent-color: var(--gold); }

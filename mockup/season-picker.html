@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Season Picker Mockup — GC Stash</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #121010;
+    --surface: #1B1817;
+    --surface-2: #24201E;
+    --surface-3: #2E2926;
+    --line: rgba(242, 237, 228, 0.085);
+    --line-strong: rgba(242, 237, 228, 0.16);
+    --text: #F2EDE4;
+    --muted: #A39A8F;
+    --muted-2: #7A7269;
+    --gold: #E5A93C;
+    --gold-hover: #EDB857;
+    --gold-ink: #17120A;
+    --plex: #3FA876;
+    --plex-bg: rgba(63, 168, 118, 0.16);
+    --info: #6CA6E8;
+    --info-bg: rgba(108, 166, 232, 0.16);
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 18px;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    padding: 28px 16px 64px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page-head {
+    max-width: 1020px;
+    margin: 0 auto 24px;
+  }
+  .page-head h1 {
+    margin: 0 0 6px;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+  }
+  .page-head p {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+
+  .grid {
+    max-width: 1020px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 28px;
+    align-items: start;
+  }
+
+  .col-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--gold);
+    margin-bottom: 10px;
+  }
+
+  .modal-sheet {
+    background: var(--surface-2);
+    border-radius: 20px;
+    border: 1px solid var(--line-strong);
+    overflow: hidden;
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55);
+  }
+
+  .sheet-hero {
+    position: relative;
+    height: 150px;
+    background: linear-gradient(135deg, #2b2117 0%, #1d2724 55%, #171413 100%);
+  }
+  .sheet-hero.alt {
+    background: linear-gradient(135deg, #1b2430 0%, #241b20 55%, #161312 100%);
+  }
+  .sheet-hero::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(36, 32, 30, 0.12) 0%, var(--surface-2) 100%);
+  }
+  .sheet-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 3;
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(18, 16, 16, 0.68);
+    color: var(--text);
+    display: grid;
+    place-items: center;
+    font-size: 16px;
+  }
+
+  .sheet-body {
+    padding: 0 20px 22px;
+    margin-top: -38px;
+    position: relative;
+    z-index: 2;
+  }
+
+  .sheet-header {
+    display: flex;
+    gap: 14px;
+    align-items: flex-end;
+    margin-bottom: 12px;
+  }
+
+  .sheet-poster {
+    width: 74px;
+    aspect-ratio: 2 / 3;
+    border-radius: 10px;
+    border: 1px solid var(--line-strong);
+    background: linear-gradient(160deg, #3b2e1a, #191614);
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: rgba(242, 237, 228, 0.45);
+    text-align: center;
+    padding: 6px;
+  }
+  .sheet-poster.alt {
+    background: linear-gradient(160deg, #1d3042, #181515);
+  }
+
+  .sheet-title {
+    margin: 0 0 4px;
+    font-size: 21px;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+  }
+  .sheet-meta {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .sheet-desc {
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #D5CCC0;
+    margin: 0 0 16px;
+  }
+
+  /* Season Picker */
+  .season-box {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    margin-bottom: 16px;
+  }
+  .season-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .season-label {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  .quick-pills {
+    display: flex;
+    gap: 5px;
+  }
+  .q-pill {
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 120ms ease;
+  }
+  .q-pill:hover { color: var(--text); border-color: var(--line-strong); }
+  .q-pill.active {
+    background: var(--text);
+    color: var(--bg);
+    border-color: var(--text);
+  }
+
+  .season-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .s-chip {
+    position: relative;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    padding: 9px 10px;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+    transition: 120ms ease;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .s-chip:hover:not(:disabled) {
+    border-color: var(--line-strong);
+    background: var(--surface-3);
+  }
+  .s-chip.selected {
+    background: rgba(229, 169, 60, 0.14);
+    border-color: rgba(229, 169, 60, 0.65);
+  }
+  .s-chip.selected .s-num { color: var(--gold); }
+
+  .s-chip.on-plex {
+    background: var(--plex-bg);
+    border-color: rgba(63, 168, 118, 0.35);
+    cursor: default;
+    opacity: 0.92;
+  }
+  .s-chip.downloading {
+    background: var(--info-bg);
+    border-color: rgba(108, 166, 232, 0.38);
+    cursor: default;
+  }
+
+  .s-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .s-num {
+    font-size: 13.5px;
+    font-weight: 700;
+  }
+  .s-check {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    border: 1.5px solid var(--line-strong);
+    display: grid;
+    place-items: center;
+    font-size: 9px;
+    font-weight: 800;
+    color: transparent;
+    flex-shrink: 0;
+  }
+  .s-chip.selected .s-check {
+    background: var(--gold);
+    border-color: var(--gold);
+    color: var(--gold-ink);
+  }
+  .s-chip.on-plex .s-check {
+    background: var(--plex);
+    border-color: var(--plex);
+    color: #0B1912;
+  }
+  .s-sub {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .s-chip.on-plex .s-sub { color: #7EE0B0; font-weight: 600; }
+  .s-chip.downloading .s-sub { color: #9CC7F7; font-weight: 600; }
+
+  .future-note {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 9px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .future-note input { accent-color: var(--gold); }
+
+  .sheet-actions {
+    display: flex;
+    gap: 10px;
+  }
+  .btn {
+    height: 40px;
+    padding: 0 18px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    flex: 1;
+    transition: 120ms ease;
+  }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary { background: var(--gold); color: var(--gold-ink); }
+  .btn-primary:hover:not(:disabled) { background: var(--gold-hover); }
+  .btn-plex { background: var(--plex); color: #0B1912; }
+  .btn-secondary {
+    background: rgba(242, 237, 228, 0.1);
+    color: var(--text);
+    border-color: var(--line-strong);
+    flex: 0 0 auto;
+  }
+
+  .caption {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--muted-2);
+    line-height: 1.45;
+  }
+</style>
+</head>
+<body>
+  <div class="page-head">
+    <h1>Season-only TV downloads — interactive mockup</h1>
+    <p>Click the season tiles or quick pills on either card to see how the request button updates. Uses your existing GC Stash palette &amp; sheet layout.</p>
+  </div>
+
+  <div class="grid">
+    <!-- Scenario 1: New TV show -->
+    <div>
+      <div class="col-label">v1 · New show (not in Sonarr yet)</div>
+      <div class="modal-sheet">
+        <div class="sheet-hero">
+          <button class="sheet-close" aria-label="Close">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
+            </svg>
+          </button>
+        </div>
+        <div class="sheet-body">
+          <div class="sheet-header">
+            <div class="sheet-poster">POSTER</div>
+            <div>
+              <h2 class="sheet-title">The Bear</h2>
+              <div class="sheet-meta">TV show · 2022 · ★ 8.4</div>
+            </div>
+          </div>
+          <p class="sheet-desc">A young chef from the fine dining world returns to Chicago to run his family's sandwich shop.</p>
+
+          <div class="season-box" id="picker-new"></div>
+
+          <div class="sheet-actions">
+            <button class="btn btn-primary" id="btn-new">Request all seasons</button>
+            <button class="btn btn-secondary">Close</button>
+          </div>
+        </div>
+      </div>
+      <div class="caption">Specials (S0) hidden by default. Button copy adapts live to your selection.</div>
+    </div>
+
+    <!-- Scenario 2: Already on Plex -->
+    <div>
+      <div class="col-label">v2 · Show already in Sonarr / Plex</div>
+      <div class="modal-sheet">
+        <div class="sheet-hero alt">
+          <button class="sheet-close" aria-label="Close">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
+            </svg>
+          </button>
+        </div>
+        <div class="sheet-body">
+          <div class="sheet-header">
+            <div class="sheet-poster alt">POSTER</div>
+            <div>
+              <h2 class="sheet-title">Severance</h2>
+              <div class="sheet-meta">TV show · 2022 · ★ 8.7</div>
+            </div>
+          </div>
+          <p class="sheet-desc">Employees undergo a surgical procedure to separate their work and personal memories.</p>
+
+          <div class="season-box" id="picker-existing"></div>
+
+          <div class="sheet-actions">
+            <button class="btn btn-primary" id="btn-existing" disabled>Open in Plex</button>
+            <button class="btn btn-secondary">Close</button>
+          </div>
+        </div>
+      </div>
+      <div class="caption">Shows already on Plex or downloading stay locked. Picking a missing season flips the button from <strong>Open in Plex</strong> → <strong>Request S3</strong>.</div>
+    </div>
+  </div>
+
+<script>
+function mountPicker({ el, btn, seasons, defaultSelected, isExisting }) {
+  const selectable = seasons.filter(s => s.state === 'missing').map(s => s.num);
+  let selected = new Set(defaultSelected);
+  let grabFuture = !isExisting && selectable.length > 0 && selected.size === selectable.length;
+
+  function syncGrabFuture() {
+    if (isExisting) return;
+    grabFuture = selectable.length > 0 && selected.size === selectable.length;
+  }
+
+  function labelForButton() {
+    if (selected.size === 0) {
+      return isExisting ? 'Open in Plex' : 'Select a season';
+    }
+    if (!isExisting && selected.size === selectable.length) {
+      return 'Request all seasons';
+    }
+    const nums = [...selected].sort((a, b) => a - b);
+    if (nums.length <= 2) return `Request ${nums.map(n => 'S' + n).join(', ')}`;
+    return `Request ${nums.length} seasons`;
+  }
+
+  function render() {
+    const allSel = selectable.length > 0 && selected.size === selectable.length;
+    const latestNum = selectable[selectable.length - 1];
+    const latestOnly = selected.size === 1 && selected.has(latestNum);
+
+    el.innerHTML = `
+      <div class="season-head">
+        <span class="season-label">${isExisting ? 'Seasons' : 'Pick seasons'}</span>
+        <div class="quick-pills">
+          <button class="q-pill ${allSel ? 'active' : ''}" data-act="all">${isExisting ? 'Missing' : 'All'}</button>
+          <button class="q-pill ${latestOnly ? 'active' : ''}" data-act="latest">Latest</button>
+          <button class="q-pill ${selected.size === 0 ? 'active' : ''}" data-act="none">None</button>
+        </div>
+      </div>
+      <div class="season-grid">
+        ${seasons.map(s => {
+          const sel = selected.has(s.num);
+          const disabled = s.state !== 'missing';
+          const cls = s.state === 'plex' ? 'on-plex' : s.state === 'downloading' ? 'downloading' : sel ? 'selected' : '';
+          const sub = s.state === 'plex' ? 'On Plex' : s.state === 'downloading' ? 'Downloading' : `${s.eps} ep`;
+          const mark = s.state === 'plex' ? '✓' : sel ? '✓' : '';
+          return `
+            <button class="s-chip ${cls}" data-num="${s.num}" ${disabled ? 'disabled' : ''}>
+              <div class="s-top">
+                <span class="s-num">S${s.num}</span>
+                ${s.state !== 'downloading' ? `<span class="s-check">${mark}</span>` : ''}
+              </div>
+              <span class="s-sub">${sub}</span>
+            </button>
+          `;
+        }).join('')}
+      </div>
+      ${!isExisting ? `
+        <label class="future-note">
+          <input type="checkbox" class="future-chk" ${grabFuture ? 'checked' : ''} />
+          <span>Auto-grab future seasons as they air</span>
+        </label>
+      ` : ''}
+    `;
+
+    btn.textContent = labelForButton();
+    if (isExisting && selected.size === 0) {
+      btn.disabled = false;
+      btn.className = 'btn btn-plex';
+    } else if (selected.size === 0) {
+      btn.disabled = true;
+      btn.className = 'btn btn-primary';
+    } else {
+      btn.disabled = false;
+      btn.className = 'btn btn-primary';
+    }
+
+    const chk = el.querySelector('.future-chk');
+    if (chk) {
+      chk.addEventListener('change', (e) => {
+        grabFuture = e.target.checked;
+      });
+    }
+
+    el.querySelectorAll('.q-pill').forEach(p => {
+      p.addEventListener('click', () => {
+        const act = p.dataset.act;
+        if (act === 'all') selected = new Set(selectable);
+        if (act === 'latest') selected = new Set(latestNum != null ? [latestNum] : []);
+        if (act === 'none') selected = new Set();
+        syncGrabFuture();
+        render();
+      });
+    });
+
+    el.querySelectorAll('.s-chip:not(:disabled)').forEach(c => {
+      c.addEventListener('click', () => {
+        const n = Number(c.dataset.num);
+        if (selected.has(n)) selected.delete(n);
+        else selected.add(n);
+        syncGrabFuture();
+        render();
+      });
+    });
+  }
+
+  render();
+}
+
+mountPicker({
+  el: document.getElementById('picker-new'),
+  btn: document.getElementById('btn-new'),
+  isExisting: false,
+  defaultSelected: [1, 2, 3, 4],
+  seasons: [
+    { num: 1, eps: 8, state: 'missing' },
+    { num: 2, eps: 10, state: 'missing' },
+    { num: 3, eps: 10, state: 'missing' },
+    { num: 4, eps: 10, state: 'missing' },
+  ],
+});
+
+mountPicker({
+  el: document.getElementById('picker-existing'),
+  btn: document.getElementById('btn-existing'),
+  isExisting: true,
+  defaultSelected: [],
+  seasons: [
+    { num: 1, eps: 9, state: 'plex' },
+    { num: 2, eps: 10, state: 'downloading' },
+    { num: 3, eps: 10, state: 'missing' },
+    { num: 4, eps: 8, state: 'missing' },
+  ],
+});
+</script>
+</body>
+</html>

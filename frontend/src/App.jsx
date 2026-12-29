@@ -263,7 +263,9 @@ export default function App() {
   const getItemStatus = useCallback((item) => getItemMeta(item).status, [getItemMeta]);
 
   // Optimistic request update with rollback on error
-  async function handleRequest(item, monitorCollection = false) {
+  async function handleRequest(item, opts = false) {
+    const { monitorCollection = false, seasons, monitorFuture } =
+      typeof opts === 'boolean' ? { monitorCollection: opts } : (opts || {});
     const tmdbId = item.sourceId || item.tmdb_id;
     const prevLibrary = library;
     const prevHistory = history;
@@ -297,9 +299,18 @@ export default function App() {
     try {
       await apiFetch('/api/download', {
         method: 'POST',
-        body: JSON.stringify({ item, monitorCollection }),
+        body: JSON.stringify({
+          item,
+          monitorCollection,
+          ...(Array.isArray(seasons) ? { seasons } : {}),
+          ...(monitorFuture !== undefined ? { monitorFuture } : {}),
+        }),
       });
-      showToast(`Requested ${item.title}`, 'success');
+      const seasonNote =
+        item.type === 'tv' && Array.isArray(seasons) && seasons.length > 0
+          ? ` (${seasons.length <= 2 ? seasons.map((n) => `S${n}`).join(', ') : `${seasons.length} seasons`})`
+          : '';
+      showToast(`Requested ${item.title}${seasonNote}`, 'success');
       // Reconcile quietly in background
       loadHistory();
       loadLibrary();
@@ -517,7 +528,10 @@ export default function App() {
               forYou={forYou}
               getItemStatus={getItemStatus}
               onSelectItem={setSelectedItem}
-              onQuickRequest={(item) => handleRequest(item, false).catch(() => {})}
+              onQuickRequest={(item) => {
+                if (item.type === 'tv') setSelectedItem(item);
+                else handleRequest(item, false).catch(() => {});
+              }}
               onOpenRoulette={() => setRouletteOpen(true)}
             />
           </>
