@@ -1,59 +1,179 @@
 openapi: 3.1.0
-
 info:
-  title: Claude, Help Me Steal That — MediaBox API
+  title: GC Stash (Gemini Cinema & Meth Stash) API
+  version: 2.4.0
   description: >
-    Backend API for the self-hosted media download manager.
-    Runs on port 3001 inside Docker on the NAS (192.168.1.100).
-    All routes are prefixed with /api.
-  version: 1.0.0
-  contact:
-    name: MediaBox
+    Express + SQLite backend powering the GC Stash media request PWA.
+    Connects to TMDB, Radarr, Sonarr, qBittorrent, SABnzbd, gluetun, and Plex.
+    External access routes through Nginx on port 3000 (Tailscale Funnel HTTPS);
+    POST /api/webhook is blocked externally and only reachable on the internal Docker network.
 
 servers:
-  - url: http://192.168.1.100:3001
-    description: NAS (production)
+  - url: https://your-nas.your-tailnet.ts.net
+    description: External (Tailscale Funnel HTTPS)
   - url: http://localhost:3001
-    description: Local dev
+    description: Internal / local backend container
 
 tags:
   - name: Health
-    description: Service liveness check
-  - name: Search
-    description: TMDB multi-search autocomplete
-  - name: Discover
-    description: Trending content from TMDB
-  - name: Recommendations
-    description: Personalised picks based on download history
-  - name: Collection
-    description: TMDB movie collection lookup
-  - name: Download
-    description: Add movies or TV shows to Radarr / Sonarr
-  - name: Status
-    description: Active qBittorrent torrents and recent history
-  - name: History
-    description: Local download log (SQLite)
-  - name: VPN
-    description: Gluetun VPN status and control
-  - name: Feature Requests
-    description: In-app feedback / feature request inbox
-  - name: Webhook
-    description: Inbound webhooks from Radarr and Sonarr; polled by frontend
-  - name: Torrent
-    description: Direct magnet-link submission to qBittorrent
+  - name: Auth
+  - name: Batch
+  - name: Discovery
+  - name: Requests & Downloads
+  - name: TV
+  - name: Library & Plex
+  - name: System & VPN
+  - name: Notes & Issues
+  - name: Push
+  - name: Webhooks
 
-# ─────────────────────────────────────────────────────────────────────────────
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: mediabox_session
+      description: HttpOnly session cookie issued after Plex OAuth PIN login.
+    webhookSecret:
+      type: apiKey
+      in: header
+      name: X-Webhook-Secret
+      description: Optional shared secret for internal Arr webhooks (when WEBHOOK_SECRET is set).
+
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+
+    MediaItem:
+      type: object
+      properties:
+        id:
+          type: string
+          example: tmdb-693134
+        sourceId:
+          type: integer
+          example: 693134
+        title:
+          type: string
+        type:
+          type: string
+          enum: [movie, tv]
+        year:
+          type: string
+          example: "2024"
+        rating:
+          type: number
+        overview:
+          type: string
+        poster:
+          type: [string, "null"]
+        backdrop:
+          type: [string, "null"]
+
+    DownloadRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        type:
+          type: string
+          enum: [movie, tv]
+        tmdb_id:
+          type: [integer, "null"]
+        arr_id:
+          type: [integer, "null"]
+        status:
+          type: string
+          example: queued
+        requested_by_name:
+          type: [string, "null"]
+        added_at:
+          type: string
+          format: date-time
+        metadata:
+          type: object
+
+    IssueReport:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        type:
+          type: string
+          enum: [movie, tv]
+        tmdb_id:
+          type: [integer, "null"]
+        year:
+          type: [string, "null"]
+        reason:
+          type: string
+          example: Bad audio
+        note:
+          type: [string, "null"]
+        status:
+          type: string
+          enum: [open, resolved]
+        reported_by_name:
+          type: [string, "null"]
+        created_at:
+          type: string
+          format: date-time
+
+    SeasonInfo:
+      type: object
+      properties:
+        number:
+          type: integer
+          example: 1
+        episodeCount:
+          type: integer
+        episodeFileCount:
+          type: integer
+        monitored:
+          type: boolean
+        state:
+          type: string
+          enum: [plex, downloading, missing]
+
+    AllowedUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        identifier:
+          type: string
+        plex_id:
+          type: [string, "null"]
+        display_name:
+          type: [string, "null"]
+        role:
+          type: string
+          enum: [user, admin]
+        active:
+          type: integer
+          enum: [0, 1]
+
+security:
+  - sessionCookie: []
+
 paths:
-
-  # ── Health ──────────────────────────────────────────────────────────────────
   /api/health:
     get:
       tags: [Health]
-      summary: Liveness check
-      operationId: getHealth
+      summary: Container health check
+      security: []
       responses:
         "200":
-          description: Service is up
+          description: Backend is healthy
           content:
             application/json:
               schema:
@@ -61,141 +181,181 @@ paths:
                 properties:
                   ok:
                     type: boolean
-                    example: true
 
-  # ── Search ──────────────────────────────────────────────────────────────────
+  # ── Auth ──────────────────────────────────────────────────────────────────
+  /api/auth/me:
+    get:
+      tags: [Auth]
+      summary: Get current session user
+      security: []
+      responses:
+        "200":
+          description: Auth state and user profile
+
+  /api/auth/plex/pin:
+    post:
+      tags: [Auth]
+      summary: Create a Plex OAuth login PIN (rate-limited 10/min per IP)
+      security: []
+      responses:
+        "200":
+          description: PIN ID, code, and Plex auth URL
+
+  /api/auth/plex/poll/{pinId}:
+    get:
+      tags: [Auth]
+      summary: Poll Plex OAuth PIN status (rate-limited 60/min per IP)
+      security: []
+      parameters:
+        - name: pinId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Pending or authenticated session (sets cookie on success)
+
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Clear current session and cookie
+      security: []
+      responses:
+        "200":
+          description: Logged out
+
+  /api/auth/users:
+    get:
+      tags: [Auth]
+      summary: List allowed Plex users (admin only)
+      responses:
+        "200":
+          description: Array of allowed users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AllowedUser"
+    post:
+      tags: [Auth]
+      summary: Add a Plex user to the allowlist (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identifier]
+              properties:
+                identifier:
+                  type: string
+                  description: Plex username or email
+                role:
+                  type: string
+                  enum: [user, admin]
+                  default: user
+      responses:
+        "200":
+          description: Created allowlist entry
+
+  /api/auth/users/{id}:
+    patch:
+      tags: [Auth]
+      summary: Update allowlist user role/active state (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role:
+                  type: string
+                  enum: [user, admin]
+                active:
+                  type: boolean
+      responses:
+        "200":
+          description: Updated user (deactivating purges push subscriptions)
+    delete:
+      tags: [Auth]
+      summary: Remove user from allowlist (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted (also purges sessions and push subscriptions)
+
+  # ── Batch ─────────────────────────────────────────────────────────────────
+  /api/bootstrap:
+    get:
+      tags: [Batch]
+      summary: Single initial payload for app boot
+      responses:
+        "200":
+          description: Combined discover, library, status, history, vpn, and optional forYou data
+
+  /api/poll:
+    get:
+      tags: [Batch]
+      summary: Lightweight live poll payload (12s interval when tab visible)
+      responses:
+        "200":
+          description: Active downloads, VPN state, and history/library snapshots
+
+  # ── Discovery ─────────────────────────────────────────────────────────────
+  /api/discover:
+    get:
+      tags: [Discovery]
+      summary: Trending movies & TV shows from TMDB
+      responses:
+        "200":
+          description: Array of trending MediaItems
+
   /api/search:
     get:
-      tags: [Search]
-      summary: Autocomplete search across TMDB (movies + TV)
-      description: >
-        Queries TMDB multi-search. Results are sorted by exact title match first,
-        then by popularity. Cached in-memory for 5 minutes per query string.
-        Returns up to 15 results. Books/audiobooks (Open Library) are only
-        returned when type=book or type=audiobook.
-      operationId: searchMedia
+      tags: [Discovery]
+      summary: Search TMDB movies & TV (rate-limited 30/min per IP)
       parameters:
         - name: q
           in: query
           required: true
-          description: Search query (minimum 2 characters)
           schema:
             type: string
-            minLength: 2
-            example: Inception
-        - name: type
-          in: query
-          required: false
-          description: Filter by media type
-          schema:
-            type: string
-            enum: [movie, tv, book, audiobook]
       responses:
         "200":
-          description: List of matching media items (may be empty)
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/MediaItem"
-        "500":
-          $ref: "#/components/responses/ServerError"
+          description: Matching MediaItems
 
-  # ── Discover ────────────────────────────────────────────────────────────────
-  /api/discover:
-    get:
-      tags: [Discover]
-      summary: Trending movies and TV shows this week
-      description: >
-        Fetches top-10 trending movies and top-10 trending TV shows from TMDB,
-        merged and sorted by popularity. Result is cached for 30 minutes.
-      operationId: getDiscover
-      responses:
-        "200":
-          description: Sorted list of trending media items
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/MediaItem"
-        "500":
-          $ref: "#/components/responses/ServerError"
-
-  # ── Recommendations ─────────────────────────────────────────────────────────
-  /api/recommendations:
-    get:
-      tags: [Recommendations]
-      summary: Personalised recommendations based on download history
-      description: >
-        Reads the last 10 items from the local SQLite downloads table,
-        fetches TMDB recommendations for each, deduplicates, filters out
-        already-downloaded titles, and returns up to 30 results sorted by
-        popularity. Cached for 15 minutes.
-      operationId: getRecommendations
-      responses:
-        "200":
-          description: Recommended media items (empty array if no history)
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  allOf:
-                    - $ref: "#/components/schemas/MediaItem"
-                    - type: object
-                      properties:
-                        basedOn:
-                          type: string
-                          description: Title of the downloaded item that generated this recommendation
-                          example: The Dark Knight
-
-  # ── Collection ──────────────────────────────────────────────────────────────
   /api/collection:
     get:
-      tags: [Collection]
-      summary: TMDB collection lookup for a specific movie
-      description: >
-        Fetches movie details from TMDB and checks if it belongs to a collection.
-        If so, returns collection metadata including all member movies sorted by year.
-        Used to offer "Download full collection" on the UI.
-      operationId: getCollection
+      tags: [Discovery]
+      summary: Fetch movie collection metadata from TMDB
       parameters:
         - name: tmdbId
           in: query
           required: true
-          description: TMDB movie ID
           schema:
             type: integer
-            example: 27205
       responses:
         "200":
-          description: Collection data, or null if the movie has no collection
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  collection:
-                    nullable: true
-                    oneOf:
-                      - $ref: "#/components/schemas/Collection"
-                      - type: "null"
+          description: Collection details or null
 
-  # ── Download ─────────────────────────────────────────────────────────────────
+  # ── Requests & Downloads ──────────────────────────────────────────────────
   /api/download:
     post:
-      tags: [Download]
-      summary: Add a movie or TV show to Radarr / Sonarr
-      description: >
-        Validates VPN connectivity first (403 if VPN is down).
-        Movies are sent to Radarr; TV shows are sent to Sonarr (TVDB ID is
-        resolved via TMDB external_ids if not provided). The download is also
-        logged in the local SQLite database.
-        Passing monitorCollection=true sets Radarr's monitor mode to
-        "movieAndCollection" so Radarr automatically grabs the whole franchise.
-      operationId: addDownload
+      tags: [Requests & Downloads]
+      summary: Request a movie (Radarr) or TV show / specific seasons (Sonarr)
       requestBody:
         required: true
         content:
@@ -208,32 +368,19 @@ paths:
                   $ref: "#/components/schemas/MediaItem"
                 monitorCollection:
                   type: boolean
-                  default: false
-                  description: >
-                    When true and item.type=movie, instructs Radarr to monitor
-                    and download the entire TMDB collection this movie belongs to.
-            examples:
-              movie:
-                summary: Single movie
-                value:
-                  item:
-                    sourceId: 27205
-                    title: Inception
-                    type: movie
-                    year: "2010"
-                    poster: https://image.tmdb.org/t/p/w200/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg
-              collection:
-                summary: Full collection
-                value:
-                  item:
-                    sourceId: 27205
-                    title: Inception
-                    type: movie
-                    year: "2010"
-                  monitorCollection: true
+                  description: Movies only — also monitor the full TMDB collection
+                seasons:
+                  type: array
+                  items:
+                    type: integer
+                  description: TV only — explicit season numbers to monitor and search
+                monitorFuture:
+                  type: boolean
+                  default: true
+                  description: TV only — auto-monitor future airing seasons in Sonarr
       responses:
         "200":
-          description: Successfully queued
+          description: Queued successfully
           content:
             application/json:
               schema:
@@ -241,297 +388,33 @@ paths:
                 properties:
                   ok:
                     type: boolean
-                    example: true
                   downloadId:
                     type: integer
-                    description: Row ID in local SQLite downloads table
-                    example: 42
                   arrId:
                     type: integer
-                    nullable: true
-                    description: ID assigned by Radarr or Sonarr (null if item already existed)
-                    example: 17
-        "400":
-          description: Invalid request body or unknown media type
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
         "403":
-          description: VPN not connected
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-              example:
-                error: VPN_REQUIRED
-                message: NordVPN must be active before downloading.
-        "500":
-          $ref: "#/components/responses/ServerError"
+          description: VPN_REQUIRED — gluetun VPN must be connected
 
-  # ── Status ───────────────────────────────────────────────────────────────────
-  /api/status:
-    get:
-      tags: [Status]
-      summary: Active torrents from qBittorrent and recent download history
-      description: >
-        Fetches active torrents from the qBittorrent API (filter=active) and
-        the last 4 rows from the local SQLite downloads table. Both sub-requests
-        are made in parallel; failures are silently swallowed (returns empty
-        arrays rather than 500).
-      operationId: getStatus
-      responses:
-        "200":
-          description: Combined torrent and history data
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  active:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/TorrentItem"
-                  history:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/DownloadRecord"
-        "500":
-          $ref: "#/components/responses/ServerError"
-
-  # ── History ──────────────────────────────────────────────────────────────────
   /api/history:
     get:
-      tags: [History]
-      summary: Full download history from local SQLite database
-      description: Returns the last 20 download records ordered by date descending.
-      operationId: getHistory
+      tags: [Requests & Downloads]
+      summary: Recent request history from SQLite
       responses:
         "200":
-          description: Array of download records
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/DownloadRecord"
+          description: Array of DownloadRecords
 
-  # ── VPN ───────────────────────────────────────────────────────────────────────
-  /api/vpn:
+  /api/status:
     get:
-      tags: [VPN]
-      summary: Current VPN connection status
-      description: >
-        Queries Gluetun's control API for VPN status and public IP.
-        Result is cached for 10 seconds to avoid hammering Gluetun on
-        each frontend poll.
-      operationId: getVpnStatus
+      tags: [Requests & Downloads]
+      summary: Active downloads from qBittorrent and SABnzbd
       responses:
         "200":
-          description: VPN status
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/VpnStatus"
+          description: Normalized active download queue
 
-  /api/vpn/connect:
-    post:
-      tags: [VPN]
-      summary: Start the VPN connection
-      description: Sends a PUT to Gluetun's control API with status=running.
-      operationId: connectVpn
-      responses:
-        "200":
-          description: Command accepted
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  ok:
-                    type: boolean
-                    example: true
-        "500":
-          $ref: "#/components/responses/ServerError"
-
-  /api/vpn/disconnect:
-    post:
-      tags: [VPN]
-      summary: Stop the VPN connection
-      description: Sends a PUT to Gluetun's control API with status=stopped.
-      operationId: disconnectVpn
-      responses:
-        "200":
-          description: Command accepted
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  ok:
-                    type: boolean
-                    example: true
-        "500":
-          $ref: "#/components/responses/ServerError"
-
-  # ── Feature Requests ─────────────────────────────────────────────────────────
-  /api/requests:
-    get:
-      tags: [Feature Requests]
-      summary: Retrieve all feature requests
-      operationId: getRequests
-      responses:
-        "200":
-          description: All submitted feature requests, newest first
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/FeatureRequest"
-
-    post:
-      tags: [Feature Requests]
-      summary: Submit a new feature request
-      operationId: createRequest
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [message]
-              properties:
-                message:
-                  type: string
-                  minLength: 1
-                  example: Add support for 4K HDR quality profiles
-      responses:
-        "200":
-          description: Request saved
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  ok:
-                    type: boolean
-                    example: true
-                  id:
-                    type: integer
-                    description: SQLite row ID
-                    example: 7
-        "400":
-          description: Empty or missing message
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-
-  /api/requests/{id}:
-    delete:
-      tags: [Feature Requests]
-      summary: Delete a feature request
-      operationId: deleteRequest
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        "200":
-          description: Deleted successfully
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  ok:
-                    type: boolean
-                    example: true
-
-  # ── Webhook ───────────────────────────────────────────────────────────────────
-  /api/webhook:
-    post:
-      tags: [Webhook]
-      summary: Receive inbound webhook from Radarr or Sonarr
-      description: >
-        Radarr and Sonarr should be configured to POST to this endpoint.
-        Handled event types: Grab, Download, MovieFileImport.
-        Other event types are accepted (200 OK) but not stored.
-        Events are kept in an in-memory queue (max 20); oldest are dropped.
-      operationId: receiveWebhook
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ArrWebhookPayload"
-      responses:
-        "200":
-          description: Webhook accepted
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  ok:
-                    type: boolean
-                    example: true
-
-    get:
-      tags: [Webhook]
-      summary: Poll pending notification events
-      description: >
-        Frontend polls this every 5 seconds to retrieve unread events.
-        After displaying, the frontend calls DELETE /api/webhook/{id} per event.
-      operationId: getWebhookEvents
-      responses:
-        "200":
-          description: Array of pending events (may be empty)
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/WebhookEvent"
-
-  /api/webhook/{id}:
-    delete:
-      tags: [Webhook]
-      summary: Clear a notification event after it has been displayed
-      operationId: deleteWebhookEvent
-      parameters:
-        - name: id
-          in: path
-          required: true
-          description: Event ID (Unix timestamp in ms, as returned by GET /api/webhook)
-          schema:
-            type: integer
-            example: 1716000000000
-      responses:
-        "200":
-          description: Event removed (no-op if ID not found)
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  ok:
-                    type: boolean
-                    example: true
-
-  # ── Torrent ───────────────────────────────────────────────────────────────────
   /api/torrent/add:
     post:
-      tags: [Torrent]
-      summary: Send a magnet link directly to qBittorrent
-      description: >
-        Bypasses Radarr/Sonarr — sends the magnet straight to qBittorrent's
-        /api/v2/torrents/add endpoint. Save path is /downloads with no category.
-        Session cookie is cached and refreshed automatically on expiry.
-      operationId: addTorrent
+      tags: [Requests & Downloads]
+      summary: Send a raw magnet link to qBittorrent (admin only, VPN required)
       requestBody:
         required: true
         content:
@@ -542,361 +425,354 @@ paths:
               properties:
                 magnet:
                   type: string
-                  description: Must start with "magnet:"
-                  example: "magnet:?xt=urn:btih:abc123&dn=Example+Torrent"
+                  example: magnet:?xt=urn:btih:...
       responses:
         "200":
-          description: Magnet link accepted by qBittorrent
+          description: Added to qBittorrent
+
+  # ── TV ────────────────────────────────────────────────────────────────────
+  /api/tv/seasons:
+    get:
+      tags: [TV]
+      summary: Get Sonarr/TVDB-aligned seasons and current download state (no-store)
+      parameters:
+        - name: tmdbId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Season availability list
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  ok:
+                  tvdbId:
+                    type: integer
+                  inSonarr:
                     type: boolean
-                    example: true
-        "400":
-          description: Invalid or missing magnet link
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-              example:
-                error: INVALID_MAGNET
-                message: Must be a valid magnet link.
-        "500":
-          $ref: "#/components/responses/ServerError"
+                  arrId:
+                    type: [integer, "null"]
+                  seasons:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SeasonInfo"
 
-# ─────────────────────────────────────────────────────────────────────────────
-components:
+  # ── Library & Plex ────────────────────────────────────────────────────────
+  /api/library/status:
+    get:
+      tags: [Library & Plex]
+      summary: Compact map of movies & series in Radarr/Sonarr/Plex
+      responses:
+        "200":
+          description: Status lookup map keyed by TMDB/TVDB ID
 
-  schemas:
-
-    MediaItem:
-      type: object
-      description: Normalised representation of a movie or TV show from TMDB
-      properties:
-        id:
-          type: string
-          description: Composite ID (e.g. tmdb-27205)
-          example: tmdb-27205
-        sourceId:
-          type: integer
-          description: TMDB ID
-          example: 27205
-        source:
-          type: string
-          enum: [tmdb, openlibrary]
-          example: tmdb
-        title:
-          type: string
-          example: Inception
-        type:
-          type: string
-          enum: [movie, tv, book, audiobook]
-          example: movie
-        year:
-          type: string
-          example: "2010"
-        overview:
-          type: string
-          example: A thief who steals corporate secrets through dream-sharing technology...
-        poster:
-          type: string
-          nullable: true
-          format: uri
-          example: https://image.tmdb.org/t/p/w200/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg
-        backdrop:
-          type: string
-          nullable: true
-          format: uri
-          example: https://image.tmdb.org/t/p/w500/s3TBrRGB1iav7gFOCNx3H31MoES.jpg
-        rating:
-          type: string
-          nullable: true
-          description: TMDB vote average, formatted to 1 decimal place
-          example: "8.4"
-        popularity:
-          type: number
-          nullable: true
-          example: 87.3
-
-    Collection:
-      type: object
-      description: TMDB movie collection (franchise) metadata
-      properties:
-        id:
-          type: integer
-          example: 86311
-        name:
-          type: string
-          example: The Avengers Collection
-        poster:
-          type: string
-          nullable: true
-          format: uri
-          example: https://image.tmdb.org/t/p/w200/qJawKqFOFJ6WKa2S5v2jrLFCcv8.jpg
-        movieCount:
-          type: integer
-          example: 4
-        movies:
-          type: array
-          items:
-            type: object
-            properties:
-              tmdbId:
-                type: integer
-                example: 24428
-              title:
-                type: string
-                example: The Avengers
-              year:
-                type: string
-                example: "2012"
-              poster:
-                type: string
-                nullable: true
-                format: uri
-
-    TorrentItem:
-      type: object
-      description: Active qBittorrent torrent with normalised fields
-      properties:
-        hash:
-          type: string
-          example: abc123def456
-        name:
-          type: string
-          example: Inception.2010.1080p.BluRay.x264
-        progress:
-          type: integer
-          description: Download progress as 0–100 integer percentage
-          minimum: 0
-          maximum: 100
-          example: 73
-        state:
-          type: string
-          enum: [downloading, stalled, seeding, checking, paused, queued, error, moving, complete]
-          example: downloading
-        size:
-          type: string
-          description: Human-readable total size
-          example: 8.73 GB
-        dlSpeed:
-          type: string
-          description: Human-readable download speed
-          example: 18.5 MB/s
-        eta:
-          type: string
-          description: Human-readable estimated time remaining, or "—" if unavailable
-          example: 12m
-        savePath:
-          type: string
-          example: /downloads
-
-    DownloadRecord:
-      type: object
-      description: Row from the local SQLite downloads table
-      properties:
-        id:
-          type: integer
-          example: 42
-        title:
-          type: string
-          example: Inception
-        type:
-          type: string
-          enum: [movie, tv, book, audiobook]
-          example: movie
-        tmdb_id:
-          type: integer
-          nullable: true
-          example: 27205
-        arr_id:
-          type: integer
-          nullable: true
-          description: ID in Radarr or Sonarr
-          example: 17
-        status:
-          type: string
-          example: queued
-        added_at:
-          type: string
-          format: date-time
-          example: "2025-05-14T22:30:00.000Z"
-        metadata:
-          type: object
-          description: Parsed JSON blob with poster, year, overview
-          properties:
-            poster:
-              type: string
-              nullable: true
-            year:
-              type: string
-              nullable: true
-            overview:
-              type: string
-              nullable: true
-
-    VpnStatus:
-      type: object
-      properties:
-        connected:
-          type: boolean
-          example: true
-        connecting:
-          type: boolean
-          description: Running but no public IP yet
-          example: false
-        server:
-          type: string
-          nullable: true
-          description: "City, Country of the exit node"
-          example: "Chicago, United States"
-        method:
-          type: string
-          enum: [gluetun, fallback]
-          example: gluetun
-        checkedAt:
-          type: integer
-          description: Unix timestamp (ms) of last check
-          example: 1716000000000
-
-    FeatureRequest:
-      type: object
-      properties:
-        id:
-          type: integer
-          example: 7
-        message:
-          type: string
-          example: Add support for 4K HDR quality profiles
-        added_at:
-          type: string
-          format: date-time
-          example: "2025-05-14T22:30:00.000Z"
-
-    ArrWebhookPayload:
-      type: object
-      description: >
-        Payload sent by Radarr or Sonarr. Only the fields consumed by this
-        backend are documented; both apps send considerably more data.
-      properties:
-        eventType:
-          type: string
-          enum: [Grab, Download, MovieFileImport, Test]
-          example: Download
-        movie:
-          type: object
-          nullable: true
-          description: Present for Radarr events
-          properties:
-            title:
-              type: string
-              example: Inception
-            year:
-              type: integer
-              example: 2010
-        series:
-          type: object
-          nullable: true
-          description: Present for Sonarr events
-          properties:
-            title:
-              type: string
-              example: Breaking Bad
-            year:
-              type: integer
-              example: 2008
-        release:
-          type: object
-          nullable: true
-          properties:
-            quality:
-              type: object
-              properties:
-                quality:
-                  type: object
-                  properties:
-                    name:
-                      type: string
-                      example: Bluray-1080p
-        movieFile:
-          type: object
-          nullable: true
-          description: Present on Radarr Download/Import events
-          properties:
-            quality:
-              type: object
-              properties:
-                quality:
-                  type: object
-                  properties:
-                    name:
-                      type: string
-        episodeFile:
-          type: object
-          nullable: true
-          description: Present on Sonarr Import events
-          properties:
-            quality:
-              type: object
-              properties:
-                quality:
-                  type: object
-                  properties:
-                    name:
-                      type: string
-
-    WebhookEvent:
-      type: object
-      description: Normalised in-memory event derived from an inbound webhook
-      properties:
-        id:
-          type: integer
-          description: Unix timestamp (ms) used as a unique ID
-          example: 1716000000000
-        eventType:
-          type: string
-          enum: [Grab, Download, MovieFileImport]
-          example: Download
-        title:
-          type: string
-          example: Inception
-        year:
-          type: integer
-          nullable: true
-          example: 2010
-        type:
-          type: string
-          enum: [movie, tv]
-          example: movie
-        quality:
-          type: string
-          nullable: true
-          example: Bluray-1080p
-        timestamp:
-          type: string
-          format: date-time
-          example: "2025-05-14T22:30:00.000Z"
-
-    ErrorResponse:
-      type: object
-      properties:
-        error:
-          type: string
-          example: INVALID_ITEM
-        message:
-          type: string
-          example: Human-readable description of the error
-
-  responses:
-    ServerError:
-      description: Unexpected server error
-      content:
-        application/json:
+  /api/library/check:
+    get:
+      tags: [Library & Plex]
+      summary: Check status of a single title
+      parameters:
+        - name: type
+          in: query
           schema:
-            $ref: "#/components/schemas/ErrorResponse"
-          example:
-            error: INTERNAL_ERROR
-            message: Something went wrong
+            type: string
+            enum: [movie, tv]
+        - name: tmdbId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Item status
+
+  /api/library/plex-link:
+    get:
+      tags: [Library & Plex]
+      summary: Resolve Plex web and mobile deep links for a movie or show
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [movie, tv]
+        - name: title
+          in: query
+          schema:
+            type: string
+        - name: year
+          in: query
+          schema:
+            type: string
+        - name: tmdbId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Plex webUrl and mobile plex:// appUrl
+
+  /api/plex/movies:
+    get:
+      tags: [Library & Plex]
+      summary: List Plex movie library for Movie Night Roulette
+      responses:
+        "200":
+          description: Movies and available genres
+
+  /api/plex/thumb/{ratingKey}:
+    get:
+      tags: [Library & Plex]
+      summary: Proxy movie poster thumbnail from Plex (hides PLEX_TOKEN)
+      parameters:
+        - name: ratingKey
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Image binary
+
+  /api/plex/for-you:
+    get:
+      tags: [Library & Plex]
+      summary: TMDB recommendations seeded from recently watched Plex items (15m TTL)
+      responses:
+        "200":
+          description: Seed titles and recommended MediaItems
+
+  # ── System & VPN ──────────────────────────────────────────────────────────
+  /api/vpn:
+    get:
+      tags: [System & VPN]
+      summary: Current gluetun VPN status and public IP/server
+      responses:
+        "200":
+          description: VPN connection status
+
+  /api/vpn/connect:
+    post:
+      tags: [System & VPN]
+      summary: Start gluetun VPN tunnel (admin only)
+      responses:
+        "200":
+          description: Connecting
+
+  /api/vpn/disconnect:
+    post:
+      tags: [System & VPN]
+      summary: Stop gluetun VPN tunnel (admin only)
+      responses:
+        "200":
+          description: Disconnecting
+
+  /api/system/storage:
+    get:
+      tags: [System & VPN]
+      summary: Free/used disk space on NAS media volume (5m cache)
+      responses:
+        "200":
+          description: Storage usage bytes and percentage
+
+  # ── Notes & Issues ────────────────────────────────────────────────────────
+  /api/requests:
+    get:
+      tags: [Notes & Issues]
+      summary: List user notes / site suggestions
+      responses:
+        "200":
+          description: Array of notes
+    post:
+      tags: [Notes & Issues]
+      summary: Post a note (pushes admins)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message:
+                  type: string
+      responses:
+        "200":
+          description: Created note
+
+  /api/requests/{id}:
+    delete:
+      tags: [Notes & Issues]
+      summary: Delete a note (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+
+  /api/issues:
+    get:
+      tags: [Notes & Issues]
+      summary: List reported playback/file issues (admin only)
+      responses:
+        "200":
+          description: Array of IssueReports
+    post:
+      tags: [Notes & Issues]
+      summary: Report an issue with a Plex item (pushes admins)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, reason]
+              properties:
+                title:
+                  type: string
+                type:
+                  type: string
+                  enum: [movie, tv]
+                tmdbId:
+                  type: [integer, "null"]
+                year:
+                  type: [string, "null"]
+                reason:
+                  type: string
+                note:
+                  type: [string, "null"]
+      responses:
+        "200":
+          description: Created issue report
+
+  /api/issues/{id}/resolve:
+    patch:
+      tags: [Notes & Issues]
+      summary: Mark an issue resolved or reopen it (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                resolved:
+                  type: boolean
+      responses:
+        "200":
+          description: Updated IssueReport
+
+  /api/issues/{id}:
+    delete:
+      tags: [Notes & Issues]
+      summary: Delete an issue report (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+
+  # ── Push ──────────────────────────────────────────────────────────────────
+  /api/push/public-key:
+    get:
+      tags: [Push]
+      summary: Get auto-generated VAPID public key
+      responses:
+        "200":
+          description: Base64url VAPID public key
+
+  /api/push/subscribe:
+    post:
+      tags: [Push]
+      summary: Save browser Web Push subscription for current user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subscription]
+              properties:
+                subscription:
+                  type: object
+      responses:
+        "200":
+          description: Saved
+
+  /api/push/unsubscribe:
+    post:
+      tags: [Push]
+      summary: Remove a Web Push subscription endpoint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [endpoint]
+              properties:
+                endpoint:
+                  type: string
+      responses:
+        "200":
+          description: Removed
+
+  /api/push/test:
+    post:
+      tags: [Push]
+      summary: Send a test notification to current user's active devices
+      responses:
+        "200":
+          description: Count of notifications sent
+
+  # ── Webhooks ──────────────────────────────────────────────────────────────
+  /api/webhook:
+    get:
+      tags: [Webhooks]
+      summary: List recent webhook notifications
+      responses:
+        "200":
+          description: Array of notifications
+    post:
+      tags: [Webhooks]
+      summary: Receive Radarr/Sonarr grab/import webhook (internal Docker network only)
+      security:
+        - webhookSecret: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Standard Radarr/Sonarr webhook payload (eventType, movie/series, etc.)
+      responses:
+        "200":
+          description: Processed (updates status and sends Ready on Plex push)
+
+  /api/webhook/{id}:
+    delete:
+      tags: [Webhooks]
+      summary: Delete a webhook notification record
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted

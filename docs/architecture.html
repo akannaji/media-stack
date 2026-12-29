@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Media Stack Architecture — React Flow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://unpkg.com/@xyflow/react@12/dist/style.css" />
+<style>
+  :root {
+    --bg: #121010;
+    --surface: #1B1817;
+    --surface-2: #24201E;
+    --surface-3: #2E2926;
+    --line: rgba(242, 237, 228, 0.1);
+    --line-strong: rgba(242, 237, 228, 0.2);
+    --text: #F2EDE4;
+    --muted: #A39A8F;
+    --gold: #E5A93C;
+    --gold-ink: #17120A;
+    --plex: #3FA876;
+    --info: #6CA6E8;
+    --danger: #D95C4C;
+    --purple: #B08AE6;
+  }
+
+  * { box-sizing: border-box; }
+  html, body, #root {
+    margin: 0; padding: 0; height: 100%; width: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    overflow: hidden;
+  }
+
+  .app { display: flex; flex-direction: column; height: 100vh; width: 100vw; }
+
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 16px; background: rgba(18, 16, 16, 0.96);
+    border-bottom: 1px solid var(--line); flex-shrink: 0; flex-wrap: wrap; z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-dot {
+    width: 26px; height: 26px; border-radius: 7px; background: var(--gold); color: var(--gold-ink);
+    display: grid; place-items: center; font-weight: 800; font-size: 13px; letter-spacing: -0.04em;
+  }
+  .brand h1 { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -0.02em; }
+  .brand span { font-size: 12px; color: var(--muted); }
+
+  .filters { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .pill {
+    height: 30px; padding: 0 12px; border-radius: 999px;
+    border: 1px solid var(--line); background: transparent; color: var(--muted);
+    font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; transition: 120ms ease;
+  }
+  .pill:hover { color: var(--text); border-color: var(--line-strong); }
+  .pill.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .pill.reset { border-color: rgba(229, 169, 60, 0.4); color: var(--gold); }
+  .pill.reset:hover { background: rgba(229, 169, 60, 0.14); }
+
+  .canvas-wrap { position: relative; flex: 1; min-height: 0; }
+
+  .react-flow__background { background: var(--bg); }
+  .react-flow__controls {
+    background: var(--surface) !important; border: 1px solid var(--line-strong) !important;
+    border-radius: 10px !important; overflow: hidden; box-shadow: 0 10px 28px rgba(0,0,0,0.45) !important;
+  }
+  .react-flow__controls-button {
+    background: var(--surface) !important; border-bottom: 1px solid var(--line) !important;
+    fill: var(--text) !important; color: var(--text) !important;
+  }
+  .react-flow__controls-button:hover { background: var(--surface-2) !important; }
+  .react-flow__minimap {
+    background: var(--surface) !important; border: 1px solid var(--line-strong) !important;
+    border-radius: 10px !important; overflow: hidden;
+  }
+  .react-flow__edge-textbg { fill: #121010; fill-opacity: 0.94; }
+  .react-flow__edge-text { fill: #D9D1C5; font-size: 10px; font-weight: 600; }
+
+  /* Layer Backdrop Boxes */
+  .rf-group {
+    width: 100%; height: 100%; border-radius: 16px;
+    background: rgba(255, 255, 255, 0.018);
+    border: 1px dashed rgba(242, 237, 228, 0.13);
+    padding: 10px 14px;
+    pointer-events: none;
+  }
+  .rf-group-label {
+    font-size: 10.5px; font-weight: 800; text-transform: uppercase;
+    letter-spacing: 0.09em; color: rgba(242, 237, 228, 0.42);
+  }
+  .rf-group.books {
+    background: rgba(63, 168, 118, 0.03);
+    border-color: rgba(63, 168, 118, 0.22);
+  }
+  .rf-group.vpn {
+    background: rgba(217, 92, 76, 0.035);
+    border-color: rgba(217, 92, 76, 0.24);
+  }
+
+  /* Service Node */
+  .rf-node {
+    width: 190px; height: 74px; padding: 9px 12px;
+    border-radius: 11px; background: var(--surface-2);
+    border: 1px solid var(--line-strong);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+    cursor: pointer; transition: border-color 140ms ease, opacity 180ms ease;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .rf-node:hover { border-color: rgba(242, 237, 228, 0.42); }
+  .rf-node.selected {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 2px rgba(229, 169, 60, 0.32), 0 10px 26px rgba(0,0,0,0.55);
+  }
+  .rf-node.dimmed { opacity: 0.18; }
+
+  .rf-node-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 3px; }
+  .rf-node-tag {
+    font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+    padding: 1.5px 6px; border-radius: 999px;
+  }
+  .rf-node-port { font-size: 10px; font-weight: 600; color: var(--muted); }
+  .rf-node-title { font-size: 13px; font-weight: 800; color: var(--text); letter-spacing: -0.015em; }
+  .rf-node-sub { font-size: 10.5px; color: var(--muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .tag-app { background: rgba(229, 169, 60, 0.16); color: var(--gold); }
+  .tag-arr { background: rgba(108, 166, 232, 0.16); color: var(--info); }
+  .tag-dl { background: rgba(217, 92, 76, 0.16); color: #F49B8F; }
+  .tag-media { background: rgba(63, 168, 118, 0.18); color: #7EE0B0; }
+  .tag-ext { background: rgba(176, 138, 230, 0.16); color: #CBB0F2; }
+  .tag-store { background: rgba(242, 237, 228, 0.1); color: #D9D1C5; }
+
+  .border-app { border-top: 2.5px solid var(--gold); }
+  .border-arr { border-top: 2.5px solid var(--info); }
+  .border-dl { border-top: 2.5px solid var(--danger); }
+  .border-media { border-top: 2.5px solid var(--plex); }
+  .border-ext { border-top: 2.5px solid var(--purple); }
+  .border-store { border-top: 2.5px solid #A39A8F; }
+
+  /* Side Inspector */
+  .inspector {
+    position: absolute; top: 14px; right: 14px;
+    width: min(320px, calc(100vw - 28px)); max-height: calc(100% - 28px);
+    overflow-y: auto; background: rgba(27, 24, 23, 0.97);
+    backdrop-filter: blur(12px); border: 1px solid var(--line-strong);
+    border-radius: 14px; padding: 16px; box-shadow: 0 18px 44px rgba(0,0,0,0.55); z-index: 15;
+  }
+  .insp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+  .insp-title { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -0.02em; }
+  .insp-close {
+    width: 26px; height: 26px; border-radius: 999px; border: 1px solid var(--line-strong);
+    background: var(--surface-2); color: var(--text); cursor: pointer;
+    display: flex; align-items: center; justify-content: center; padding: 0; line-height: 0;
+  }
+  .insp-desc { margin: 0 0 12px; font-size: 12.5px; line-height: 1.5; color: #D5CCC0; }
+  .insp-sec { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .insp-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 4px; }
+  .insp-kv { font-size: 12px; color: var(--text); }
+  .insp-list { margin: 0; padding-left: 16px; font-size: 12px; color: #D5CCC0; line-height: 1.55; }
+
+  .hint {
+    position: absolute; left: 14px; bottom: 14px;
+    padding: 7px 12px; background: rgba(27, 24, 23, 0.92);
+    border: 1px solid var(--line); border-radius: 999px;
+    font-size: 11px; color: var(--muted); z-index: 10; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="module">
+import React, { useMemo, useState, useCallback } from 'https://esm.sh/react@18.3.1';
+import ReactDOM from 'https://esm.sh/react-dom@18.3.1/client';
+import {
+  ReactFlow,
+  Background,
+  Controls,
+  MiniMap,
+  Handle,
+  Position,
+  MarkerType,
+  useNodesState,
+  useEdgesState,
+} from 'https://esm.sh/@xyflow/react@12.4.4?deps=react@18.3.1,react-dom@18.3.1';
+
+const h = React.createElement;
+
+const FLOW_TAGS = {
+  all: 'Full Map',
+  request: 'Request → Watch',
+  vpn: 'VPN & Torrents',
+  books: 'Books & Audio',
+  alerts: 'Auth & Alerts',
+};
+
+// Translucent layer frames (rendered behind service nodes)
+const GROUPS = [
+  { id: 'g-entry',  x: 0,    y: 120, w: 230, h: 310, label: '1 · Entry' },
+  { id: 'g-app',    x: 280,  y: 40,  w: 230, h: 490, label: '2 · GC Stash App' },
+  { id: 'g-arr',    x: 560,  y: 40,  w: 230, h: 490, label: '3 · Search & Manage' },
+  { id: 'g-dl',     x: 840,  y: 40,  w: 230, h: 490, label: '4 · Download' },
+  { id: 'g-play',   x: 1120, y: 120, w: 230, h: 310, label: '5 · Storage & Watch' },
+  { id: 'g-books',  x: 560,  y: 575, w: 510, h: 130, label: 'Separate · Books & Audio', cls: 'books' },
+];
+
+// Clean 5-column horizontal layout — zero crossed main paths
+const NODE_DEFS = [
+  // Col 1: Entry
+  {
+    id: 'user', pos: { x: 20, y: 170 }, group: 'ext', tag: 'Client', port: 'PWA',
+    title: 'Users', sub: 'Phone & desktop browser',
+    flows: ['request', 'alerts'],
+    desc: 'Friends and admins open GC Stash over HTTPS on phone or desktop and receive Web Push alerts.',
+    network: 'HTTPS via Tailscale Funnel',
+    details: ['Installs as "GC Stash" on home screen', 'Plex OAuth PIN sign-in', 'Web Push handled by sw.js'],
+  },
+  {
+    id: 'funnel', pos: { x: 20, y: 295 }, group: 'ext', tag: 'Ingress', port: ':443',
+    title: 'Tailscale Funnel', sub: 'Public HTTPS → :3000',
+    flows: ['request', 'alerts'],
+    desc: 'Exposes the web app over valid HTTPS with zero router port forwarding.',
+    network: 'your-nas.your-tailnet.ts.net → 127.0.0.1:3000',
+    details: ['Required for Web Push & secure cookies', 'External POST /api/webhook blocked by Nginx'],
+  },
+
+  // Col 2: App + External Auth/Meta
+  {
+    id: 'tmdb', pos: { x: 300, y: 80 }, group: 'ext', tag: 'External', port: 'API',
+    title: 'TMDB + Plex Cloud', sub: 'Metadata & OAuth PIN login',
+    flows: ['request', 'alerts'],
+    desc: 'TMDB supplies posters, search, trending, and TVDB IDs. Plex Cloud handles passwordless OAuth PIN sign-in.',
+    network: 'api.themoviedb.org · plex.tv',
+    details: ['Requires TMDB_READ_TOKEN in .env', 'Allowed users checked in SQLite'],
+  },
+  {
+    id: 'frontend', pos: { x: 300, y: 205 }, group: 'app', tag: 'App', port: ':3000',
+    title: 'media-frontend', sub: 'React PWA + Nginx proxy',
+    flows: ['request', 'alerts'],
+    desc: 'Serves the built React app and proxies /api/* to media-backend.',
+    network: 'Bridge · port 3000 → 80',
+    details: ['Node 24 build → nginx:alpine', 'VITE_NAS_HOST sets LAN app links', 'Caches /assets/* for 1 year'],
+  },
+  {
+    id: 'backend', pos: { x: 300, y: 330 }, group: 'app', tag: 'App', port: '127.0.0.1:3001',
+    title: 'media-backend', sub: 'Express API + SQLite',
+    flows: ['request', 'vpn', 'alerts'],
+    desc: 'Core glue API. Handles auth, search, requests (including single seasons), webhooks, queue polling, notes, issues, and push alerts.',
+    network: 'Bridge · localhost-only :3001',
+    details: ['DB: /volume1/plex/media/config/media-backend/mediabox.db', '60s in-memory session cache', 'Internal webhook: http://media-backend:3001/api/webhook'],
+  },
+  {
+    id: 'seerr', pos: { x: 300, y: 440 }, group: 'app', tag: 'Optional', port: ':5055',
+    title: 'seerr', sub: 'Alternate request UI',
+    flows: [],
+    desc: 'Optional Overseerr fork connected to Radarr & Sonarr alongside the custom app.',
+    network: 'Bridge · port 5055',
+    details: ['Mount: config/seerr:/app/config'],
+  },
+
+  // Col 3: Search & Manage
+  {
+    id: 'byparr', pos: { x: 580, y: 80 }, group: 'arr', tag: 'Helper', port: ':8191',
+    title: 'byparr', sub: 'Cloudflare bypass proxy',
+    flows: ['request'],
+    desc: 'Headless browser used by Prowlarr when an indexer blocks plain HTTP requests.',
+    network: 'Bridge · port 8191',
+    details: ['mem_limit: 1g'],
+  },
+  {
+    id: 'prowlarr', pos: { x: 580, y: 195 }, group: 'arr', tag: 'Indexer', port: ':9696',
+    title: 'prowlarr', sub: 'Indexer manager & sync',
+    flows: ['request'],
+    desc: 'Manages torrent & Usenet indexers and syncs them automatically to Radarr and Sonarr.',
+    network: 'Bridge · port 9696',
+    details: ['Routes Cloudflare-blocked sites through byparr'],
+  },
+  {
+    id: 'radarr', pos: { x: 580, y: 310 }, group: 'arr', tag: 'Movies', port: ':7878',
+    title: 'radarr', sub: 'Movie automation',
+    flows: ['request', 'alerts'],
+    desc: 'Searches movies, sends grabs to SABnzbd/qBittorrent, imports to /data/media/movies, notifies media-backend.',
+    network: 'Bridge · port 7878',
+    details: ['Mounts: config/radarr, /volume1/plex:/data'],
+  },
+  {
+    id: 'sonarr', pos: { x: 580, y: 425 }, group: 'arr', tag: 'TV', port: ':8989',
+    title: 'sonarr', sub: 'TV & season automation',
+    flows: ['request', 'alerts'],
+    desc: 'Manages TV shows & per-season monitoring. Sends grabs to SABnzbd/qBittorrent, imports to /data/media/tv.',
+    network: 'Bridge · port 8989',
+    details: ['v2.4 supports single-season & missing-season requests'],
+  },
+
+  // Col 4: Download & VPN
+  {
+    id: 'sabnzbd', pos: { x: 860, y: 195 }, group: 'dl', tag: 'Usenet', port: ':8090',
+    title: 'sabnzbd', sub: 'NZB downloader (SSL)',
+    flows: ['request'],
+    desc: 'Fetches Usenet downloads queued by Radarr and Sonarr.',
+    network: 'Bridge · port 8090 → 8080',
+    details: ['Save path: /data/downloads/sabnzbd/{incomplete,complete}'],
+  },
+  {
+    id: 'qbittorrent', pos: { x: 860, y: 310 }, group: 'dl', tag: 'Torrent', port: ':8080',
+    title: 'qbittorrent', sub: 'VPN-locked torrent client',
+    flows: ['request', 'vpn'],
+    desc: 'Runs inside gluetun’s network stack — zero internet access if the VPN drops.',
+    network: 'network_mode: service:gluetun',
+    details: ['Unified /data mount for instant hardlinks', 'Temporary /downloads mount for legacy seeds'],
+  },
+  {
+    id: 'gluetun', pos: { x: 860, y: 425 }, group: 'dl', tag: 'VPN', port: ':8000',
+    title: 'gluetun', sub: 'NordVPN WireGuard tunnel',
+    flows: ['vpn'],
+    desc: 'Kill-switch WireGuard container. Exposes localhost:8000 control API so media-backend can toggle/check status.',
+    network: 'Owns :8080 (qBit UI) & :6881 (peers)',
+    details: ['Uses /dev/net/tun + NET_ADMIN', 'Env: NORDVPN_PRIVATE_KEY'],
+  },
+
+  // Col 5: Storage & Playback
+  {
+    id: 'storage', pos: { x: 1140, y: 170 }, group: 'store', tag: 'RAID 5', port: '/data',
+    title: 'Unified /data Pool', sub: '/volume1/plex (hardlinks)',
+    flows: ['request', 'books'],
+    desc: 'Single filesystem tree shared by Radarr, Sonarr, qBittorrent, and SABnzbd for instant zero-copy hardlinks.',
+    network: 'Host path: /volume1/plex',
+    details: ['/media/movies · /media/tv · /media/audiobooks', '/downloads (active staging)'],
+  },
+  {
+    id: 'plex', pos: { x: 1140, y: 295 }, group: 'media', tag: 'Server', port: ':32400',
+    title: 'plex', sub: 'Streaming + QuickSync HW',
+    flows: ['request', 'alerts'],
+    desc: 'Streams movies, TV, music, and pictures with Intel QuickSync (/dev/dri). Also queried by media-backend for Roulette & deep links.',
+    network: 'network_mode: host',
+    details: ['Devices: /dev/dri (card0 + renderD128)', 'Config: /volume1/plex/media/config'],
+  },
+
+  // Separate bottom lane: Books & Audio
+  {
+    id: 'shelfarr', pos: { x: 580, y: 612 }, group: 'arr', tag: 'Books', port: ':5056',
+    title: 'shelfarr', sub: 'Audiobook & ebook requests',
+    flows: ['books'],
+    desc: 'Rails app for requesting and organizing audiobooks and ebooks.',
+    network: 'Bridge · port 5056 → 80',
+    details: ['Outputs to /volume1/plex/media/audiobooks'],
+  },
+  {
+    id: 'audiobookshelf', pos: { x: 860, y: 612 }, group: 'media', tag: 'Audio', port: ':13378',
+    title: 'audiobookshelf', sub: 'Audiobook & podcast player',
+    flows: ['books'],
+    desc: 'Self-hosted audiobook and podcast server (completely separate from Plex).',
+    network: 'Bridge · port 13378 → 80',
+    details: ['Reads /volume1/plex/media/audiobooks'],
+  },
+];
+
+// Explicit handle sides + smoothstep orthogonal routing = clean grid lines
+const EDGE_DEFS = [
+  // Primary Request -> Watch flow
+  { id: 'e-user-funnel', source: 'user', target: 'funnel', sh: 'b', th: 't', flows: ['request', 'alerts'], color: '#B08AE6', animated: true },
+  { id: 'e-funnel-fe', source: 'funnel', target: 'frontend', sh: 'r', th: 'l', flows: ['request', 'alerts'], color: '#E5A93C', animated: true },
+  { id: 'e-fe-be', source: 'frontend', target: 'backend', sh: 'b', th: 't', flows: ['request', 'alerts'], color: '#E5A93C', animated: true },
+  { id: 'e-be-tmdb', source: 'backend', target: 'tmdb', sh: 'l', th: 'l', flows: ['request', 'alerts'], color: '#B08AE6', label: 'API / auth' },
+  { id: 'e-be-radarr', source: 'backend', target: 'radarr', sh: 'r', th: 'l', flows: ['request'], color: '#6CA6E8', animated: true },
+  { id: 'e-be-sonarr', source: 'backend', target: 'sonarr', sh: 'r', th: 'l', flows: ['request'], color: '#6CA6E8', animated: true },
+
+  // Automation chain (vertical stack inside col 3)
+  { id: 'e-byparr-prowlarr', source: 'byparr', target: 'prowlarr', sh: 'b', th: 't', flows: ['request'], color: '#6CA6E8' },
+  { id: 'e-prowlarr-radarr', source: 'prowlarr', target: 'radarr', sh: 'b', th: 't', flows: ['request'], color: '#6CA6E8', label: 'indexers' },
+
+  // Download routing (col 3 -> col 4)
+  { id: 'e-radarr-sab', source: 'radarr', target: 'sabnzbd', sh: 'r', th: 'l', flows: ['request'], color: '#D95C4C' },
+  { id: 'e-sonarr-qbit', source: 'sonarr', target: 'qbittorrent', sh: 'r', th: 'l', flows: ['request', 'vpn'], color: '#D95C4C' },
+
+  // VPN link (vertical inside col 4)
+  { id: 'e-gluetun-qbit', source: 'gluetun', target: 'qbittorrent', sh: 't', th: 'b', flows: ['vpn', 'request'], color: '#D95C4C', animated: true, label: 'VPN tunnel' },
+  { id: 'e-be-gluetun', source: 'backend', target: 'gluetun', sh: 'b', th: 'l', flows: ['vpn'], color: '#D95C4C', animated: true, label: 'toggle' },
+
+  // Import -> Playback (col 4 -> col 5)
+  { id: 'e-sab-store', source: 'sabnzbd', target: 'storage', sh: 'r', th: 'l', flows: ['request'], color: '#A39A8F' },
+  { id: 'e-qbit-store', source: 'qbittorrent', target: 'storage', sh: 'r', th: 'l', flows: ['request', 'vpn'], color: '#A39A8F' },
+  { id: 'e-store-plex', source: 'storage', target: 'plex', sh: 'b', th: 't', flows: ['request'], color: '#3FA876', animated: true, label: 'hardlinks' },
+
+  // Alerts / webhooks (dashed, clean top/bottom arc)
+  { id: 'e-plex-be', source: 'plex', target: 'backend', sh: 'b', th: 'b', flows: ['alerts'], color: '#3FA876', dashed: true, label: 'Roulette / links' },
+  { id: 'e-radarr-be', source: 'radarr', target: 'backend', sh: 'l', th: 'r', flows: ['alerts'], color: '#3FA876', dashed: true, label: 'webhook' },
+  { id: 'e-sonarr-be', source: 'sonarr', target: 'backend', sh: 'l', th: 'r', flows: ['alerts'], color: '#3FA876', dashed: true },
+
+  // Books lane
+  { id: 'e-shelf-abs', source: 'shelfarr', target: 'audiobookshelf', sh: 'r', th: 'l', flows: ['books'], color: '#3FA876', animated: true, label: '/audiobooks' },
+];
+
+const HANDLE_STYLE = { opacity: 0, width: 6, height: 6, border: 'none' };
+
+function GroupNode({ data }) {
+  return h(
+    'div',
+    { className: `rf-group${data.cls ? ' ' + data.cls : ''}` },
+    h('div', { className: 'rf-group-label' }, data.label)
+  );
+}
+
+function StackNode({ data, selected }) {
+  const { tag, port, title, sub, group, dimmed } = data;
+  return h(
+    'div',
+    { className: `rf-node border-${group}${selected ? ' selected' : ''}${dimmed ? ' dimmed' : ''}` },
+    h(Handle, { id: 'l', type: 'target', position: Position.Left, style: HANDLE_STYLE }),
+    h(Handle, { id: 't', type: 'target', position: Position.Top, style: HANDLE_STYLE }),
+    h(Handle, { id: 'l-src', type: 'source', position: Position.Left, style: HANDLE_STYLE }),
+    h(Handle, { id: 't-src', type: 'source', position: Position.Top, style: HANDLE_STYLE }),
+    h(
+      'div',
+      { className: 'rf-node-top' },
+      h('span', { className: `rf-node-tag tag-${group}` }, tag),
+      h('span', { className: 'rf-node-port' }, port)
+    ),
+    h('div', { className: 'rf-node-title' }, title),
+    h('div', { className: 'rf-node-sub' }, sub),
+    h(Handle, { id: 'r', type: 'source', position: Position.Right, style: HANDLE_STYLE }),
+    h(Handle, { id: 'b', type: 'source', position: Position.Bottom, style: HANDLE_STYLE }),
+    h(Handle, { id: 'r-tgt', type: 'target', position: Position.Right, style: HANDLE_STYLE }),
+    h(Handle, { id: 'b-tgt', type: 'target', position: Position.Bottom, style: HANDLE_STYLE })
+  );
+}
+
+const nodeTypes = { stack: StackNode, grp: GroupNode };
+
+function mapHandle(side, isSource) {
+  if (isSource) return side === 'l' ? 'l-src' : side === 't' ? 't-src' : side;
+  return side === 'r' ? 'r-tgt' : side === 'b' ? 'b-tgt' : side;
+}
+
+function buildInitialNodes() {
+  const groupNodes = GROUPS.map((g) => ({
+    id: g.id,
+    type: 'grp',
+    position: { x: g.x, y: g.y },
+    style: { width: g.w, height: g.h, zIndex: -1 },
+    draggable: false,
+    selectable: false,
+    data: { label: g.label, cls: g.cls },
+  }));
+  const serviceNodes = NODE_DEFS.map((n) => ({
+    id: n.id,
+    type: 'stack',
+    position: { ...n.pos },
+    data: { ...n, dimmed: false },
+  }));
+  return [...groupNodes, ...serviceNodes];
+}
+
+function buildInitialEdges() {
+  return EDGE_DEFS.map((e) => ({
+    id: e.id,
+    type: 'smoothstep',
+    source: e.source,
+    target: e.target,
+    sourceHandle: mapHandle(e.sh, true),
+    targetHandle: mapHandle(e.th, false),
+    pathOptions: { borderRadius: 12 },
+    label: e.label,
+    animated: !!e.animated,
+    markerEnd: { type: MarkerType.ArrowClosed, color: e.color, width: 15, height: 15 },
+    style: {
+      stroke: e.color,
+      strokeWidth: 1.8,
+      ...(e.dashed ? { strokeDasharray: '5 4' } : {}),
+    },
+    labelBgPadding: [4, 2],
+    labelBgBorderRadius: 4,
+    data: { flows: e.flows, baseColor: e.color, baseAnimated: !!e.animated, dashed: !!e.dashed },
+  }));
+}
+
+function App() {
+  const [nodes, setNodes, onNodesChange] = useNodesState(buildInitialNodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState(buildInitialEdges);
+  const [flow, setFlow] = useState('request'); // Default to clean Request -> Watch story
+  const [activeId, setActiveId] = useState(null);
+
+  // Clicking a node focuses only its direct neighbors + edges
+  const connectedIds = useMemo(() => {
+    if (!activeId) return null;
+    const set = new Set([activeId]);
+    for (const e of EDGE_DEFS) {
+      if (e.source === activeId) set.add(e.target);
+      if (e.target === activeId) set.add(e.source);
+    }
+    return set;
+  }, [activeId]);
+
+  const styledNodes = useMemo(() => {
+    return nodes.map((n) => {
+      if (n.type === 'grp') return n;
+      const inFlow = flow === 'all' || (n.data.flows || []).includes(flow);
+      const inFocus = !connectedIds || connectedIds.has(n.id);
+      return {
+        ...n,
+        selected: n.id === activeId,
+        data: { ...n.data, dimmed: !(inFlow && inFocus) },
+      };
+    });
+  }, [nodes, flow, activeId, connectedIds]);
+
+  const styledEdges = useMemo(() => {
+    return edges.map((e) => {
+      const inFlow = flow === 'all' || (e.data.flows || []).includes(flow);
+      const inFocus = !activeId || e.source === activeId || e.target === activeId;
+      const active = inFlow && inFocus;
+      return {
+        ...e,
+        animated: active && (e.data.baseAnimated || (activeId && inFocus)),
+        style: {
+          stroke: e.data.baseColor,
+          strokeWidth: active && (flow !== 'all' || activeId) ? 2.2 : 1.5,
+          opacity: active ? (flow === 'all' && !activeId ? 0.65 : 0.95) : 0.06,
+          ...(e.data.dashed ? { strokeDasharray: '5 4' } : {}),
+        },
+        labelStyle: { opacity: active ? 1 : 0 },
+        labelBgStyle: { fillOpacity: active ? 0.92 : 0 },
+      };
+    });
+  }, [edges, flow, activeId]);
+
+  const activeNode = useMemo(() => NODE_DEFS.find((n) => n.id === activeId) || null, [activeId]);
+
+  const onReset = useCallback(() => {
+    setNodes(buildInitialNodes());
+    setEdges(buildInitialEdges());
+    setFlow('request');
+    setActiveId(null);
+  }, [setNodes, setEdges]);
+
+  return h(
+    'div',
+    { className: 'app' },
+    h(
+      'header',
+      { className: 'topbar' },
+      h(
+        'div',
+        { className: 'brand' },
+        h('div', { className: 'brand-dot' }, 'GC'),
+        h('div', null, h('h1', null, 'Media Stack Architecture'), h('span', null, 'Read left → right · Click any box to trace its connections'))
+      ),
+      h(
+        'div',
+        { className: 'filters' },
+        Object.entries(FLOW_TAGS).map(([key, label]) =>
+          h('button', {
+            key,
+            className: `pill${flow === key ? ' active' : ''}`,
+            onClick: () => { setFlow(key); setActiveId(null); },
+          }, label)
+        ),
+        h('button', { className: 'pill reset', onClick: onReset }, 'Reset')
+      )
+    ),
+    h(
+      'div',
+      { className: 'canvas-wrap' },
+      h(
+        ReactFlow,
+        {
+          nodes: styledNodes,
+          edges: styledEdges,
+          nodeTypes,
+          nodesConnectable: false,
+          onNodesChange,
+          onEdgesChange,
+          onNodeClick: (_, node) => { if (node.type === 'stack') setActiveId((prev) => (prev === node.id ? null : node.id)); },
+          onPaneClick: () => setActiveId(null),
+          fitView: true,
+          fitViewOptions: { padding: 0.1 },
+          minZoom: 0.25,
+          maxZoom: 1.8,
+          proOptions: { hideAttribution: true },
+        },
+        h(Background, { color: 'rgba(242,237,228,0.05)', gap: 24, size: 1 }),
+        h(Controls, { showInteractive: false }),
+        h(MiniMap, {
+          nodeColor: (n) => {
+            if (n.type === 'grp') return 'transparent';
+            const g = n.data?.group;
+            return g === 'app' ? '#E5A93C' : g === 'arr' ? '#6CA6E8' : g === 'dl' ? '#D95C4C' : g === 'media' ? '#3FA876' : g === 'ext' ? '#B08AE6' : '#A39A8F';
+          },
+          maskColor: 'rgba(18,16,16,0.72)',
+        })
+      ),
+      activeNode && h(
+        'aside',
+        { className: 'inspector' },
+        h(
+          'div',
+          { className: 'insp-head' },
+          h('h2', { className: 'insp-title' }, activeNode.title),
+          h(
+            'button',
+            { className: 'insp-close', onClick: () => setActiveId(null), 'aria-label': 'Close' },
+            h(
+              'svg',
+              { width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round' },
+              h('path', { d: 'M3.5 3.5l9 9M12.5 3.5l-9 9' })
+            )
+          )
+        ),
+        h('p', { className: 'insp-desc' }, activeNode.desc),
+        h('div', { className: 'insp-sec' }, h('div', { className: 'insp-label' }, 'Network / Port'), h('div', { className: 'insp-kv' }, activeNode.network)),
+        activeNode.details?.length > 0 && h(
+          'div',
+          { className: 'insp-sec' },
+          h('div', { className: 'insp-label' }, 'Notes'),
+          h('ul', { className: 'insp-list' }, activeNode.details.map((d, i) => h('li', { key: i }, d)))
+        )
+      ),
+      h('div', { className: 'hint' }, 'Tip: click any service to isolate its connections · click empty canvas to clear')
+    )
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(h(App));
+</script>
+</body>
+</html>
