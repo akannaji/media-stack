@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { getDb } from '../db.js';
 import { singleFlight } from '../utils/cache.js';
 import { getPlexItemLinks } from '../plex.js';
 
@@ -36,6 +37,15 @@ async function fetchArrLibraries() {
 
   const series = {};
   if (seriesRes.status === 'fulfilled' && Array.isArray(seriesRes.value)) {
+    // Map Sonarr arr_id -> tmdb_id from our local DB so shows where Sonarr reports tmdbId: 0 still match
+    const arrToTmdb = new Map();
+    try {
+      const rows = getDb()
+        .prepare("SELECT arr_id, tmdb_id FROM downloads WHERE type = 'tv' AND arr_id IS NOT NULL AND tmdb_id IS NOT NULL")
+        .all();
+      for (const r of rows) arrToTmdb.set(Number(r.arr_id), Number(r.tmdb_id));
+    } catch (_) {}
+
     for (const s of seriesRes.value) {
       // Exclude Season 0 (Specials / BTS / featurettes) so optional extras never keep a show stuck as partial
       const regularSeasons = Array.isArray(s.seasons)
@@ -75,7 +85,8 @@ async function fetchArrLibraries() {
           : {}),
       };
       if (s.tvdbId) series[`tvdb:${s.tvdbId}`] = entry;
-      if (s.tmdbId) series[`tmdb:${s.tmdbId}`] = entry;
+      const tmdbId = s.tmdbId || arrToTmdb.get(Number(s.id));
+      if (tmdbId) series[`tmdb:${tmdbId}`] = entry;
     }
   }
 
