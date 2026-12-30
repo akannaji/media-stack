@@ -2,6 +2,7 @@ import { formatDateShort, upgradePoster } from '../api.js';
 
 function statusChip(status) {
   if (status === 'done' || status === 'plex') return <span className="status-chip chip-plex">On Plex</span>;
+  if (status === 'partial') return <span className="status-chip chip-partial">Partial</span>;
   if (status === 'downloading') return <span className="status-chip chip-downloading">Downloading</span>;
   if (status === 'failed' || status === 'error') return <span className="status-chip chip-error">Failed</span>;
   return <span className="status-chip chip-requested">Requested</span>;

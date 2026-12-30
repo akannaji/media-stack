@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { getDb } from '../db.js';
 import { singleFlight } from '../utils/cache.js';
 import { getPlexItemLinks } from '../plex.js';
 
@@ -36,14 +37,56 @@ async function fetchArrLibraries() {
 
   const series = {};
   if (seriesRes.status === 'fulfilled' && Array.isArray(seriesRes.value)) {
+    // Map Sonarr arr_id -> tmdb_id from our local DB so shows where Sonarr reports tmdbId: 0 still match
+    const arrToTmdb = new Map();
+    try {
+      const rows = getDb()
+        .prepare("SELECT arr_id, tmdb_id FROM downloads WHERE type = 'tv' AND arr_id IS NOT NULL AND tmdb_id IS NOT NULL")
+        .all();
+      for (const r of rows) arrToTmdb.set(Number(r.arr_id), Number(r.tmdb_id));
+    } catch (_) {}
+
     for (const s of seriesRes.value) {
-      const hasFile = (s.statistics?.episodeFileCount || 0) > 0;
+      // Exclude Season 0 (Specials / BTS / featurettes) so optional extras never keep a show stuck as partial
+      const regularSeasons = Array.isArray(s.seasons)
+        ? s.seasons.filter((x) => x.seasonNumber > 0 && (x.statistics?.totalEpisodeCount || 0) > 0)
+        : [];
+      let fileCount = 0;
+      let totalEpisodes = 0;
+      let completeSeasons = 0;
+      for (const rs of regularSeasons) {
+        const fc = rs.statistics?.episodeFileCount || 0;
+        const tc = rs.statistics?.totalEpisodeCount || 0;
+        fileCount += fc;
+        totalEpisodes += tc;
+        if (tc > 0 && fc >= tc) completeSeasons++;
+      }
+      if (regularSeasons.length === 0) {
+        fileCount = s.statistics?.episodeFileCount || 0;
+        totalEpisodes = s.statistics?.totalEpisodeCount || 0;
+      }
+
+      const hasFile = fileCount > 0;
+      const isComplete = regularSeasons.length > 0
+        ? completeSeasons >= regularSeasons.length
+        : (totalEpisodes > 0 && fileCount >= totalEpisodes);
+
+      const status = !hasFile ? 'requested' : isComplete ? 'plex' : 'partial';
       const entry = {
-        status: hasFile ? 'plex' : 'requested',
+        status,
         hasFile,
+        ...(status === 'partial'
+          ? {
+              episodesHave: fileCount,
+              episodesTotal: totalEpisodes,
+              seasonsHave: completeSeasons,
+              seasonsTotal: regularSeasons.length,
+            }
+          : {}),
       };
       if (s.tvdbId) series[`tvdb:${s.tvdbId}`] = entry;
-      if (s.tmdbId) series[`tmdb:${s.tmdbId}`] = entry;
+      const tmdbId = s.tmdbId || arrToTmdb.get(Number(s.id));
+      if (tmdbId) series[`tmdb:${tmdbId}`] = entry;
     }
   }
 

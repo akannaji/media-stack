@@ -98,7 +98,7 @@ tvRouter.get('/seasons', async (req, res) => {
           } else if (downloadingSeasons.has(s.seasonNumber)) {
             state = 'downloading';
           } else if (episodeFileCount > 0) {
-            state = 'plex';
+            state = 'partial';
           } else if (s.monitored) {
             state = 'downloading';
           }

@@ -523,6 +523,7 @@ main {
 }
 
 .badge-plex { background: rgba(18, 42, 30, 0.88); color: #7EE0B0; border-color: rgba(63, 168, 118, 0.4); }
+.badge-partial { background: rgba(22, 42, 44, 0.9); color: #7AD6CC; border-color: rgba(74, 196, 184, 0.44); }
 .badge-downloading { background: rgba(18, 32, 48, 0.88); color: #9CC7F7; border-color: rgba(108, 166, 232, 0.4); }
 .badge-requested { background: rgba(44, 33, 14, 0.88); color: #F5CB76; border-color: rgba(229, 169, 60, 0.42); }
 .badge-add {
@@ -638,6 +639,7 @@ main {
 }
 
 .chip-plex { background: var(--plex-bg); color: #7EE0B0; }
+.chip-partial { background: rgba(74, 196, 184, 0.16); color: #7AD6CC; }
 .chip-downloading { background: var(--info-bg); color: #9CC7F7; }
 .chip-requested { background: var(--warn-bg); color: #F5CB76; }
 .chip-add {
@@ -1682,6 +1684,11 @@ main {
   cursor: default;
   opacity: 0.92;
 }
+.s-chip.partial {
+  background: rgba(74, 196, 184, 0.14);
+  border-color: rgba(74, 196, 184, 0.42);
+  cursor: default;
+}
 .s-chip.downloading {
   background: var(--info-bg);
   border-color: rgba(108, 166, 232, 0.38);
@@ -1722,6 +1729,7 @@ main {
 
 .s-sub { font-size: 11px; color: var(--muted); }
 .s-chip.on-plex .s-sub { color: #7EE0B0; font-weight: 600; }
+.s-chip.partial .s-sub { color: #7AD6CC; font-weight: 600; }
 .s-chip.downloading .s-sub { color: #9CC7F7; font-weight: 600; }
 
 .future-note {
