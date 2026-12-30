@@ -239,10 +239,13 @@ export default function App() {
         : null;
 
       let status = 'none';
+      let libEntry = null;
       if (item.type === 'movie' && tmdbId && library.movies[tmdbId]) {
-        status = library.movies[tmdbId].status;
+        libEntry = library.movies[tmdbId];
+        status = libEntry.status;
       } else if (item.type === 'tv' && tmdbId && library.series[`tmdb:${tmdbId}`]) {
-        status = library.series[`tmdb:${tmdbId}`].status;
+        libEntry = library.series[`tmdb:${tmdbId}`];
+        status = libEntry.status;
       } else if (histRow) {
         if (histRow.status === 'done') status = 'plex';
         else if (histRow.status === 'downloading') status = 'downloading';
@@ -258,6 +261,10 @@ export default function App() {
       return {
         status,
         requestedBy: item.requestedBy || histRow?.requested_by_name || null,
+        episodesHave: libEntry?.episodesHave ?? null,
+        episodesTotal: libEntry?.episodesTotal ?? null,
+        seasonsHave: libEntry?.seasonsHave ?? null,
+        seasonsTotal: libEntry?.seasonsTotal ?? null,
       };
     },
     [library, history]

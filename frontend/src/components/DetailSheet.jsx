@@ -100,7 +100,7 @@ export function DetailSheet({ item, status, meta, onClose, onRequest, onReportIs
         })
         .catch(() => {});
     }
-    if (item && status === 'plex') {
+    if (item && (status === 'plex' || status === 'partial')) {
       setLoadingPlexLink(true);
       const params = new URLSearchParams({
         type: item.type === 'tv' ? 'tv' : 'movie',
@@ -198,6 +198,14 @@ export function DetailSheet({ item, status, meta, onClose, onRequest, onReportIs
     statusNote = meta?.requestedBy
       ? `Ready on Plex · Requested by ${meta.requestedBy}`
       : 'Ready on Plex.';
+  } else if (status === 'partial') {
+    const counts =
+      meta?.episodesHave && meta?.episodesTotal
+        ? ` (${meta.episodesHave}/${meta.episodesTotal} ep)`
+        : '';
+    statusNote = meta?.requestedBy
+      ? `Partially on Plex${counts} · Requested by ${meta.requestedBy}`
+      : `Partially on Plex${counts}.`;
   } else if (status === 'downloading') {
     statusNote = meta?.requestedBy
       ? `Downloading now · Requested by ${meta.requestedBy}`
@@ -305,6 +313,8 @@ export function DetailSheet({ item, status, meta, onClose, onRequest, onReportIs
                   const cls =
                     s.state === 'plex'
                       ? 'on-plex'
+                      : s.state === 'partial'
+                      ? 'partial'
                       : s.state === 'downloading'
                       ? 'downloading'
                       : sel
@@ -313,6 +323,8 @@ export function DetailSheet({ item, status, meta, onClose, onRequest, onReportIs
                   const sub =
                     s.state === 'plex'
                       ? 'On Plex'
+                      : s.state === 'partial'
+                      ? `${s.episodeFileCount}/${s.episodeCount} ep`
                       : s.state === 'downloading'
                       ? 'Downloading'
                       : `${s.episodeCount} ep`;
@@ -394,7 +406,7 @@ export function DetailSheet({ item, status, meta, onClose, onRequest, onReportIs
               <button className="btn btn-primary" onClick={handleRequest} disabled={submitting}>
                 {submitting ? 'Requesting...' : tvButtonLabel()}
               </button>
-            ) : status === 'plex' ? (
+            ) : status === 'plex' || status === 'partial' ? (
               loadingPlexLink ? (
                 <button className="btn btn-plex" disabled>
                   Finding in Plex...

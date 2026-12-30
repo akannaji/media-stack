@@ -3,6 +3,7 @@ import { upgradePoster, posterSrcSet, upgradeBackdrop, backdropSrcSet } from '..
 
 function PosterBadge({ status }) {
   if (status === 'plex') return <span className="poster-badge badge-plex">On Plex</span>;
+  if (status === 'partial') return <span className="poster-badge badge-partial">Partial</span>;
   if (status === 'downloading') return <span className="poster-badge badge-downloading">Downloading</span>;
   if (status === 'requested') return <span className="poster-badge badge-requested">Requested</span>;
   return (
@@ -76,6 +77,10 @@ export function DiscoverView({
                 {featuredStatus === 'plex' ? (
                   <button className="btn btn-plex" onClick={() => onSelectItem(featured)}>
                     On Plex · Open
+                  </button>
+                ) : featuredStatus === 'partial' ? (
+                  <button className="btn btn-secondary" onClick={() => onSelectItem(featured)}>
+                    Partial · Open
                   </button>
                 ) : featuredStatus === 'requested' || featuredStatus === 'downloading' ? (
                   <button className="btn btn-secondary" onClick={() => onSelectItem(featured)}>

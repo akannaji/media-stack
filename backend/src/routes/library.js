@@ -37,10 +37,42 @@ async function fetchArrLibraries() {
   const series = {};
   if (seriesRes.status === 'fulfilled' && Array.isArray(seriesRes.value)) {
     for (const s of seriesRes.value) {
-      const hasFile = (s.statistics?.episodeFileCount || 0) > 0;
+      // Exclude Season 0 (Specials / BTS / featurettes) so optional extras never keep a show stuck as partial
+      const regularSeasons = Array.isArray(s.seasons)
+        ? s.seasons.filter((x) => x.seasonNumber > 0 && (x.statistics?.totalEpisodeCount || 0) > 0)
+        : [];
+      let fileCount = 0;
+      let totalEpisodes = 0;
+      let completeSeasons = 0;
+      for (const rs of regularSeasons) {
+        const fc = rs.statistics?.episodeFileCount || 0;
+        const tc = rs.statistics?.totalEpisodeCount || 0;
+        fileCount += fc;
+        totalEpisodes += tc;
+        if (tc > 0 && fc >= tc) completeSeasons++;
+      }
+      if (regularSeasons.length === 0) {
+        fileCount = s.statistics?.episodeFileCount || 0;
+        totalEpisodes = s.statistics?.totalEpisodeCount || 0;
+      }
+
+      const hasFile = fileCount > 0;
+      const isComplete = regularSeasons.length > 0
+        ? completeSeasons >= regularSeasons.length
+        : (totalEpisodes > 0 && fileCount >= totalEpisodes);
+
+      const status = !hasFile ? 'requested' : isComplete ? 'plex' : 'partial';
       const entry = {
-        status: hasFile ? 'plex' : 'requested',
+        status,
         hasFile,
+        ...(status === 'partial'
+          ? {
+              episodesHave: fileCount,
+              episodesTotal: totalEpisodes,
+              seasonsHave: completeSeasons,
+              seasonsTotal: regularSeasons.length,
+            }
+          : {}),
       };
       if (s.tvdbId) series[`tvdb:${s.tvdbId}`] = entry;
       if (s.tmdbId) series[`tmdb:${s.tmdbId}`] = entry;
